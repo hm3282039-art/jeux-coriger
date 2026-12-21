@@ -7,265 +7,702 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, Arial, sans-serif; }
   body { background: #160a10; overflow: hidden; height: 100vh; }
-
-  /* ===== FOND QUI DÉFILE À L'INFINI (version boucle sans raccord) ===== */
   .scene { position: relative; width: 100%; height: 100vh; overflow: hidden; }
-  .strip {
-    position: absolute; inset: 0; display: flex; width: max-content; height: 100%;
-    animation: slide 36s linear infinite;
-  }
+
+  /* ===== FOND BOUCLE INFINIE + AMBIANCE ===== */
+  .strip { position: absolute; inset: 0; display: flex; width: max-content; height: 100%; animation: slide 36s linear infinite; }
   .strip img { height: 100%; width: auto; display: block; }
   @keyframes slide { to { transform: translateX(-50%); } }
-  .scene.paused .strip, .scene.paused .sprite { animation-play-state: paused; }
+  .vignette { position: absolute; inset: 0; pointer-events: none; z-index: 15;
+    background: radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,.5) 100%); }
 
-  /* ===== HUD ===== */
-  .hud {
-    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-    background: rgba(20, 8, 12, .7); color: #ffe9a8; padding: 8px 22px;
-    border-radius: 999px; border: 2px solid #ffd257; font-weight: 800;
-    font-size: clamp(15px, 2.5vw, 24px); letter-spacing: 1px; z-index: 10; white-space: nowrap;
+  /* ===== UI DE JEU ===== */
+  .topbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; z-index: 30; pointer-events: none; }
+  .panel {
+    pointer-events: auto; color: #fff; border-radius: 14px; padding: 10px 14px;
+    background: linear-gradient(180deg, rgba(34,20,44,.92), rgba(14,8,20,.94));
+    border: 2px solid #c9a227; box-shadow: 0 4px 18px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,235,160,.25);
   }
-  .btn-pause {
-    position: absolute; top: 14px; right: 14px; z-index: 10; cursor: pointer;
-    background: rgba(20, 8, 12, .7); color: #fff; border: 2px solid #ffd257;
-    border-radius: 999px; padding: 8px 16px; font-weight: 700;
-  }
+  .panel h3 { color: #ffd257; font-size: 12px; letter-spacing: 3px; margin-bottom: 8px; text-shadow: 0 2px 4px #000; }
+  .team-panel { width: min(330px, 44vw); }
+  .hero-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hero-card { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,210,87,.35); border-radius: 10px; padding: 5px 8px; transition: .3s; }
+  .hero-card img { height: 44px; width: 44px; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0,0,0,.6)); }
+  .hero-card.dead { opacity: .5; border-color: #a33; }
+  .hero-card.dead img { filter: grayscale(1); }
+  .card-info { flex: 1; min-width: 0; }
+  .card-name { font-size: 12px; font-weight: 800; white-space: nowrap; color: #ffe9a8; }
+  .card-hpbar { height: 9px; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.5); border-radius: 99px; overflow: hidden; margin-top: 3px; }
+  .card-hpbar .fill { height: 100%; width: 100%; background: linear-gradient(180deg, #9dff9d, #2ea043); transition: width .3s; }
+  .card-hp-text { font-size: 10px; color: #cfc; }
 
-  /* ===== ÉQUIPE DE 4 HÉROS (sprites transparents, animés) ===== */
-  .team {
-    position: absolute; left: 2.5%; bottom: 10.5%; z-index: 5;
-    display: flex; align-items: flex-end; gap: clamp(2px, 1.2vw, 16px);
+  .stage-panel { text-align: center; padding: 8px 28px; min-width: 190px; }
+  .stage-big { font-size: clamp(22px, 3.4vw, 34px); font-weight: 900; letter-spacing: 3px; color: #ffd257; text-shadow: 0 0 14px rgba(255,170,0,.55), 0 3px 0 #6b4e00; }
+  .stage-sub { font-size: 13px; font-weight: 800; color: #ff9a9e; letter-spacing: 1px; margin-top: 2px; }
+
+  .right-col { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+  .gold-pill { font-size: clamp(15px, 2vw, 20px); font-weight: 900; color: #ffe45e; padding: 7px 18px; }
+  .btn-row { display: flex; gap: 8px; }
+  .ui-btn {
+    pointer-events: auto; cursor: pointer; color: #fff; font-weight: 800; font-size: 14px;
+    background: linear-gradient(180deg, rgba(52,34,72,.95), rgba(20,10,30,.95));
+    border: 2px solid #c9a227; border-radius: 12px; padding: 8px 16px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.55); transition: transform .12s, border-color .12s;
   }
-  .hero-unit { text-align: center; transition: transform .16s ease-in; }
+  .ui-btn:hover { transform: translateY(-2px) scale(1.05); border-color: #ffe45e; }
+  .ui-btn:active { transform: scale(.95); }
+
+  .bottombar { position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-end; z-index: 30; pointer-events: none; }
+  .xp-panel { width: min(310px, 42vw); }
+  .xp-row { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: #ffe9a8; margin-bottom: 5px; }
+  .xp-bar { height: 13px; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.5); border-radius: 99px; overflow: hidden; }
+  .xp-bar .fill { height: 100%; width: 0%; background: linear-gradient(90deg, #b44dff, #ff5ee1); transition: width .45s; box-shadow: 0 0 12px #d86bff; }
+  .kills-pill { font-weight: 900; font-size: 14px; color: #ffb3b3; padding: 7px 16px; }
+
+  /* ===== BANNERS + COMBO ===== */
+  #banner { position: absolute; top: 36%; left: 50%; transform: translate(-50%,-50%); text-align: center; z-index: 35; pointer-events: none; opacity: 0; }
+  #banner .t { font-size: clamp(34px, 7vw, 64px); font-weight: 900; letter-spacing: 4px; color: #ffd257;
+    text-shadow: 0 0 22px rgba(255,170,0,.7), 0 4px 0 #6b4e00, 0 8px 18px #000; white-space: nowrap; }
+  #banner .s { font-size: clamp(16px, 3vw, 26px); font-weight: 800; color: #fff; text-shadow: 0 3px 6px #000; margin-top: 4px; }
+  #banner.show { animation: bannerAnim 1.9s ease forwards; }
+  @keyframes bannerAnim { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.4); } 16% { opacity: 1; transform: translate(-50%,-50%) scale(1.12); }
+    26% { transform: translate(-50%,-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%,-58%) scale(1.04); } }
+  #combo { position: absolute; top: 19%; left: 50%; transform: translateX(-50%); z-index: 34; pointer-events: none; opacity: 0;
+    font-size: clamp(22px, 4vw, 38px); font-weight: 900; color: #ff9a3d; letter-spacing: 1px;
+    text-shadow: 0 0 16px rgba(255,120,0,.8), 0 3px 0 #7a2d00, 0 5px 10px #000; }
+
+  /* ===== SPRITES ===== */
+  .team { position: absolute; left: 2%; bottom: 9%; z-index: 5; display: flex; align-items: flex-end; gap: clamp(0px, .8vw, 10px); }
+  .hero-unit { text-align: center; }
+  .sprite-wrap { position: relative; transition: transform .45s ease, filter .45s, opacity .45s; transform-origin: bottom center; }
   .hero-unit .sprite {
-    height: clamp(105px, 24vh, 200px); width: auto; max-width: 20vw; object-fit: contain;
-    filter: drop-shadow(0 8px 6px rgba(0,0,0,.5));
-    animation: bob 1.3s ease-in-out infinite;
+    height: clamp(120px, 27vh, 215px); width: auto; max-width: 19vw; object-fit: contain; display: block;
+    filter: drop-shadow(0 8px 6px rgba(0,0,0,.5)); animation: bob 1.3s ease-in-out infinite;
   }
-  .hero-unit:nth-child(2) .sprite { animation-delay: .25s; }
-  .hero-unit:nth-child(3) .sprite { animation-delay: .5s; }
-  .hero-unit:nth-child(4) .sprite { animation-delay: .75s; }
-  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-  .hero-unit.lunge { transform: translateX(26px); }
-  .hero-unit.hit .sprite { animation: hitShake .3s; }
-  .hero-unit.dead .sprite { animation: none; filter: grayscale(1) brightness(.6); opacity: .35; transform: rotate(-9deg) translateY(8px); }
-  @keyframes hitShake { 30% { transform: translateX(-7px) rotate(-3deg); filter: brightness(2.2) drop-shadow(0 8px 6px rgba(0,0,0,.5)); } }
+  .hero-unit:nth-child(2) .sprite, .hero-unit:nth-child(2) .ground-shadow { animation-delay: .25s; }
+  .hero-unit:nth-child(3) .sprite, .hero-unit:nth-child(3) .ground-shadow { animation-delay: .5s; }
+  .hero-unit:nth-child(4) .sprite, .hero-unit:nth-child(4) .ground-shadow { animation-delay: .75s; }
+  @keyframes bob { 0%,100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-9px) scaleY(1.015); } }
+  .ground-shadow { width: 68%; height: 15px; margin: -4px auto 0; border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0,0,0,.6), transparent 70%); animation: shadowPulse 1.3s ease-in-out infinite; }
+  @keyframes shadowPulse { 0%,100% { transform: scaleX(1); opacity: .95; } 50% { transform: scaleX(.78); opacity: .6; } }
+  .hero-unit.dead .sprite-wrap { transform: rotate(-11deg) translateY(10px); filter: grayscale(1) brightness(.55); opacity: .45; }
+  .hero-unit.dead .sprite { animation: none; }
+  .hpbar { width: 88%; height: 11px; margin: 5px auto 0; background: rgba(0,0,0,.65); border: 2px solid rgba(255,255,255,.85); border-radius: 99px; overflow: hidden; }
+  .hpbar .fill { height: 100%; width: 100%; background: linear-gradient(180deg, #9dff9d, #2ea043); transition: width .3s; }
+  .hname { color: #fff; font-weight: 800; text-shadow: 0 2px 3px #000; font-size: clamp(10px, 1.4vw, 14px); margin-top: 3px; white-space: nowrap; }
 
-  .hpbar {
-    width: 86%; height: 11px; margin: 4px auto 0;
-    background: rgba(0,0,0,.6); border: 2px solid rgba(255,255,255,.85); border-radius: 999px; overflow: hidden;
-  }
-  .hpbar .fill { height: 100%; width: 100%; transition: width .25s; background: linear-gradient(#7ee787, #2ea043); }
-  .name { color: #fff; font-weight: 800; text-shadow: 0 2px 3px #000; font-size: clamp(10px, 1.5vw, 14px); margin-top: 3px; white-space: nowrap; }
-
-  /* ===== ENNEMI (change à chaque stage) ===== */
-  .enemy-unit { position: absolute; right: 4%; bottom: 10.5%; z-index: 5; text-align: center; transition: transform .16s ease-in; }
+  .enemy-unit { position: absolute; right: 3.5%; bottom: 9%; z-index: 5; text-align: center; width: min(350px, 36vw); }
   .enemy-unit .sprite {
-    height: clamp(130px, 30vh, 250px); width: auto; max-width: 33vw; object-fit: contain;
-    filter: drop-shadow(0 8px 6px rgba(0,0,0,.55));
-    animation: bob 1.5s ease-in-out infinite;
+    height: clamp(150px, 34vh, 265px); width: auto; max-width: 100%; object-fit: contain; display: block; margin: 0 auto;
+    filter: drop-shadow(0 10px 8px rgba(0,0,0,.55)); animation: bobE 1.6s ease-in-out infinite;
   }
-  .enemy-unit.lunge { transform: translateX(-30px); }
-  .enemy-unit.hit .sprite { animation: hitShakeE .3s; }
-  @keyframes hitShakeE { 30% { transform: translateX(8px) rotate(3deg); filter: brightness(2.4) drop-shadow(0 8px 6px rgba(0,0,0,.5)); } }
-  .enemy-unit.dead .sprite { animation: die .5s forwards; }
-  @keyframes die { to { transform: scale(.1) rotate(35deg); opacity: 0; } }
-  .enemy-unit .hpbar { height: 15px; width: 90%; }
-  .enemy-unit .fill { background: linear-gradient(#ff9a9e, #d92b2b); }
-  .enemy-unit .name { font-size: clamp(13px, 2vw, 18px); }
+  @keyframes bobE { 0%,100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-7px) scaleY(1.02); } }
+  .enemy-unit .ground-shadow { animation-duration: 1.6s; width: 55%; }
+  .enemy-nameplate { margin-bottom: 6px; }
+  .enemy-nameplate .hname { font-size: clamp(14px, 2vw, 19px); color: #ffb3b3; }
+  .hpbar.big { height: 17px; border-color: #ffd257; width: 100%; }
+  .hpbar.big .fill { background: linear-gradient(180deg, #ff9a9e, #d92b2b); }
+  .enemy-unit.dead .sprite-wrap { transform: rotate(14deg) translateY(18px) scale(.85); filter: grayscale(.7) brightness(.5); opacity: 0; transition: all .5s ease-in; }
+  .enemy-unit.dead .sprite { animation: none; }
 
-  .dmg {
-    position: absolute; z-index: 6; font-weight: 900; font-size: clamp(17px, 2.6vw, 28px);
-    color: #ffe45e; text-shadow: 0 2px 0 #a33, 0 3px 6px rgba(0,0,0,.6);
-    animation: floatUp .85s ease-out forwards; pointer-events: none; white-space: nowrap;
-  }
-  .dmg.heal { color: #7dff8a; text-shadow: 0 2px 0 #14632a, 0 3px 6px rgba(0,0,0,.6); }
-  @keyframes floatUp { to { transform: translateY(-70px); opacity: 0; } }
+  .scene.paused .strip, .scene.paused .sprite, .scene.paused .ground-shadow, .scene.paused .ember { animation-play-state: paused; }
 
-  .hint {
-    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 10;
-    color: #fff; background: rgba(0,0,0,.5); padding: 6px 14px; border-radius: 999px;
-    font-size: 13px; white-space: nowrap;
+  /* ===== EFFETS (projectiles, particules, slashes, textes) ===== */
+  #fx { position: absolute; inset: 0; z-index: 20; pointer-events: none; overflow: hidden; }
+  .dmg { position: absolute; font-weight: 900; font-size: clamp(18px, 2.8vw, 30px); color: #ffe45e;
+    text-shadow: 0 2px 0 #a33, 0 3px 6px rgba(0,0,0,.65); animation: floatUp .9s ease-out forwards; white-space: nowrap; }
+  .dmg.crit { color: #ff7b3d; font-size: clamp(26px, 4vw, 42px); text-shadow: 0 0 16px rgba(255,140,0,.9), 0 3px 0 #7a1e00; }
+  .dmg.heal { color: #7dff8a; text-shadow: 0 2px 0 #14632a, 0 3px 6px rgba(0,0,0,.65); }
+  .dmg.gold { color: #ffe45e; font-size: clamp(18px, 3vw, 28px); text-shadow: 0 0 12px rgba(255,210,0,.8), 0 3px 0 #7a5c00; }
+  @keyframes floatUp { 0% { transform: translateY(0) scale(.6); opacity: 0; } 15% { opacity: 1; transform: translateY(-12px) scale(1.25); }
+    30% { transform: translateY(-24px) scale(1); } 100% { transform: translateY(-78px) scale(.95); opacity: 0; } }
+
+  .particle { position: absolute; border-radius: 50%; pointer-events: none; }
+  .ring { position: absolute; border-radius: 50%; pointer-events: none; }
+  .slash { position: absolute; pointer-events: none; filter: drop-shadow(0 0 10px rgba(255,255,255,.8)); }
+  .afterimg { position: absolute; pointer-events: none; opacity: .45; filter: brightness(1.9) saturate(.4); }
+
+  .proj-fire { width: 30px; height: 30px; border-radius: 50%; position: absolute;
+    background: radial-gradient(circle, #fff6c9 0%, #ffc93d 35%, #ff7b1c 65%, rgba(255,60,0,0) 78%);
+    box-shadow: 0 0 26px 8px rgba(255,140,0,.75); }
+  .proj-dark { width: 30px; height: 30px; border-radius: 50%; position: absolute;
+    background: radial-gradient(circle, #f3d9ff 0%, #b44dff 40%, #5e1a99 70%, rgba(80,0,140,0) 80%);
+    box-shadow: 0 0 26px 8px rgba(170,80,255,.7); }
+  .proj-gold { width: 28px; height: 28px; border-radius: 50%; position: absolute;
+    background: radial-gradient(circle, #fffbe0 0%, #ffe45e 45%, #ffaa00 72%, rgba(255,170,0,0) 82%);
+    box-shadow: 0 0 24px 8px rgba(255,205,60,.75); }
+  .proj-arrow { position: absolute; width: 64px; height: 22px; pointer-events: none; filter: drop-shadow(0 0 5px rgba(0,0,0,.7)); }
+  .beam { position: absolute; height: 7px; border-radius: 99px; transform-origin: left center; pointer-events: none;
+    background: linear-gradient(90deg, rgba(255,240,170,.95), rgba(140,255,150,.85));
+    box-shadow: 0 0 18px 4px rgba(190,255,160,.65); }
+  .portal { position: absolute; border-radius: 50%; pointer-events: none;
+    border: 5px dashed #b44dff; box-shadow: 0 0 34px 8px rgba(160,60,255,.55), inset 0 0 26px rgba(160,60,255,.6); }
+  .ember { position: absolute; bottom: -14px; border-radius: 50%; opacity: 0; pointer-events: none;
+    background: radial-gradient(circle, #ffd98a, rgba(255,110,0,0) 75%); animation: emberFloat linear infinite; }
+  @keyframes emberFloat { 0% { transform: translate(0,0) scale(1); opacity: 0; } 10% { opacity: .95; }
+    90% { opacity: .65; } 100% { transform: translate(var(--sway, 40px), -108vh) scale(.35); opacity: 0; } }
+
+  @media (max-width: 760px) {
+    .team-panel { width: 52vw; } .hero-card img { height: 32px; width: 32px; }
+    .stage-panel { min-width: 0; padding: 6px 12px; } .stage-big { font-size: 18px; }
+    .xp-panel { display: none; }
   }
-  @media (max-width: 700px) { .hint { display: none; } }
 </style>
 </head>
 <body>
-  <div class="scene" id="scene">
-    <!-- Fond en boucle infinie -->
+<div class="scene" id="scene">
+  <!-- couche qui tremble lors des impacts -->
+  <div id="arenaLayer" style="position:absolute;inset:0;">
     <div class="strip">
       <img src="assets/idle-rpg-background-dark-loop.jpg" alt="Fond d'arène dark fantasy">
       <img src="assets/idle-rpg-background-dark-loop.jpg" alt="">
     </div>
+    <div class="vignette"></div>
 
-    <div class="hud" id="hud">⚔️ STAGE 1 ⚔️</div>
-    <button class="btn-pause" id="btnPause">⏸ Pause</button>
-
-    <!-- ÉQUIPE DE 4 HÉROS : sprites transparents dans assets/heroes/ -->
+    <!-- ÉQUIPE DE 4 HÉROS -->
     <div class="team" id="team">
-      <div class="hero-unit" id="hero0">
-        <img class="sprite" src="assets/heroes/hero1-knight.png" alt="Chevalier">
-        <div class="hpbar"><div class="fill"></div></div>
-        <div class="name">🛡️ Chevalier</div>
-      </div>
-      <div class="hero-unit" id="hero1">
-        <img class="sprite" src="assets/heroes/hero2-mage.png" alt="Mage">
-        <div class="hpbar"><div class="fill"></div></div>
-        <div class="name">🔮 Mage</div>
-      </div>
-      <div class="hero-unit" id="hero2">
-        <img class="sprite" src="assets/heroes/hero3-archer.png" alt="Archère">
-        <div class="hpbar"><div class="fill"></div></div>
-        <div class="name">🏹 Archère</div>
-      </div>
-      <div class="hero-unit" id="hero3">
-        <img class="sprite" src="assets/heroes/hero4-healer.png" alt="Prêtresse">
-        <div class="hpbar"><div class="fill"></div></div>
-        <div class="name">✨ Prêtresse</div>
-      </div>
+      <div class="hero-unit" id="hero0"><div class="sprite-wrap">
+        <img class="sprite" src="assets/heroes/hero1-knight.png" alt="Chevalier"><div class="ground-shadow"></div></div>
+        <div class="hpbar"><div class="fill"></div></div><div class="hname">🛡️ Chevalier</div></div>
+      <div class="hero-unit" id="hero1"><div class="sprite-wrap">
+        <img class="sprite" src="assets/heroes/hero2-mage.png" alt="Mage"><div class="ground-shadow"></div></div>
+        <div class="hpbar"><div class="fill"></div></div><div class="hname">🔮 Mage</div></div>
+      <div class="hero-unit" id="hero2"><div class="sprite-wrap">
+        <img class="sprite" src="assets/heroes/hero3-archer.png" alt="Archère"><div class="ground-shadow"></div></div>
+        <div class="hpbar"><div class="fill"></div></div><div class="hname">🏹 Archère</div></div>
+      <div class="hero-unit" id="hero3"><div class="sprite-wrap">
+        <img class="sprite" src="assets/heroes/hero4-healer.png" alt="Prêtresse"><div class="ground-shadow"></div></div>
+        <div class="hpbar"><div class="fill"></div></div><div class="hname">✨ Prêtresse</div></div>
     </div>
 
-    <!-- ENNEMI : sprites dans assets/enemies/ (ils tournent à chaque stage) -->
+    <!-- ENNEMI -->
     <div class="enemy-unit" id="enemyUnit">
-      <img class="sprite" id="enemySprite" src="assets/enemies/enemy1-skeleton.png" alt="Ennemi">
-      <div class="hpbar"><div class="fill" id="enemyHp"></div></div>
-      <div class="name" id="enemyName">Squelette maudit</div>
+      <div class="enemy-nameplate">
+        <div class="hpbar big"><div class="fill" id="enemyHp"></div></div>
+        <div class="hname" id="enemyName">Squelette maudit</div>
+      </div>
+      <div class="sprite-wrap">
+        <img class="sprite" id="enemySprite" src="assets/enemies/enemy1-skeleton.png" alt="Ennemi">
+        <div class="ground-shadow"></div>
+      </div>
     </div>
 
-    <div class="hint">👉 L'équipe attaque en boucle : la prêtresse soigne, les autres frappent. Un héros à 0 PV tombe au combat !</div>
+    <div id="fx"></div>
   </div>
 
+  <!-- ===== HUD ===== -->
+  <div class="topbar">
+    <div class="panel team-panel">
+      <h3>🛡️ ÉQUIPE</h3>
+      <div class="hero-cards" id="heroCards"></div>
+    </div>
+    <div class="panel stage-panel">
+      <div class="stage-big" id="stageBig">STAGE 1</div>
+      <div class="stage-sub" id="stageSub">Squelette maudit</div>
+    </div>
+    <div class="right-col">
+      <div class="panel gold-pill" id="goldPill">🪙 0</div>
+      <div class="btn-row">
+        <button class="ui-btn" id="btnSpeed">⏩ x1</button>
+        <button class="ui-btn" id="btnPause">⏸ Pause</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="combo"></div>
+  <div id="banner"><div class="t" id="bannerT"></div><div class="s" id="bannerS"></div></div>
+
+  <div class="bottombar">
+    <div class="panel xp-panel">
+      <div class="xp-row"><span id="lvlTxt">⭐ NIVEAU 1</span><span id="xpTxt">0 / 100 XP</span></div>
+      <div class="xp-bar"><div class="fill" id="xpFill"></div></div>
+    </div>
+    <div class="panel kills-pill" id="killsPill">💀 0 victoire</div>
+  </div>
+</div>
+
 <script>
-  const scene = document.getElementById('scene');
-  const hud = document.getElementById('hud');
-  const enemyUnit = document.getElementById('enemyUnit');
-  const enemySprite = document.getElementById('enemySprite');
+const $ = id => document.getElementById(id);
+const scene = $('scene'), arena = $('arenaLayer'), fx = $('fx');
+const banner = $('banner'), comboEl = $('combo');
+const enemyUnit = $('enemyUnit'), enemySprite = $('enemySprite'), enemyWrap = enemyUnit.querySelector('.sprite-wrap');
 
-  const ENEMIES = [
-    { src: 'assets/enemies/enemy1-skeleton.png', name: 'Squelette maudit' },
-    { src: 'assets/enemies/enemy2-orc.png',      name: 'Orc brute' },
-    { src: 'assets/enemies/enemy3-wyvern.png',   name: 'Dragon rouge' },
-    { src: 'assets/enemies/enemy4-demon.png',    name: 'Démon cornu' }
-  ];
-  ENEMIES.forEach(e => { const i = new Image(); i.src = e.src; }); // préchargement
+const ENEMIES = [
+  { src: 'assets/enemies/enemy1-skeleton.png', name: 'Squelette maudit' },
+  { src: 'assets/enemies/enemy2-orc.png',      name: 'Orc brute' },
+  { src: 'assets/enemies/enemy3-wyvern.png',   name: 'Dragon rouge' },
+  { src: 'assets/enemies/enemy4-demon.png',    name: 'Démon cornu' }
+];
+ENEMIES.forEach(e => { const i = new Image(); i.src = e.src; });
 
-  // dmg = [min, max] ; heal = soin min-max (uniquement la prêtresse)
-  const heroes = [
-    { el: document.getElementById('hero0'), fill: document.querySelector('#hero0 .fill'), hp: 120, max: 120, dmg: [14, 22] },
-    { el: document.getElementById('hero1'), fill: document.querySelector('#hero1 .fill'), hp: 90,  max: 90,  dmg: [20, 32], critChance: .3 },
-    { el: document.getElementById('hero2'), fill: document.querySelector('#hero2 .fill'), hp: 100, max: 100, dmg: [16, 26], critChance: .25 },
-    { el: document.getElementById('hero3'), fill: document.querySelector('#hero3 .fill'), hp: 95,  max: 95,  dmg: [8, 14],  heal: [14, 24] }
-  ];
+const HERO_DEFS = [
+  { name: 'Chevalier', icon: '🛡️', img: 'assets/heroes/hero1-knight.png', max: 130 },
+  { name: 'Mage',      icon: '🔮', img: 'assets/heroes/hero2-mage.png',   max: 95 },
+  { name: 'Archère',   icon: '🏹', img: 'assets/heroes/hero3-archer.png', max: 105 },
+  { name: 'Prêtresse', icon: '✨', img: 'assets/heroes/hero4-healer.png', max: 100 }
+];
+// cartes d'équipe dans le HUD
+const cardsBox = $('heroCards');
+HERO_DEFS.forEach((d, i) => {
+  const c = document.createElement('div'); c.className = 'hero-card'; c.id = 'card' + i;
+  c.innerHTML = `<img src="${d.img}" alt=""><div class="card-info"><div class="card-name">${d.icon} ${d.name}</div>
+    <div class="card-hpbar"><div class="fill" id="cardFill${i}"></div></div><div class="card-hp-text" id="cardTxt${i}"></div></div>`;
+  cardsBox.appendChild(c);
+});
 
-  let stage = 1, enemyIdx = 0, enemyMax = 260, enemyHp = 260;
-  let paused = false, turn = 0, enemyTurns = 0;
+const heroes = HERO_DEFS.map((d, i) => ({
+  ...d, idx: i,
+  el: $('hero' + i), wrap: $('hero' + i).querySelector('.sprite-wrap'), img: $('hero' + i).querySelector('.sprite'),
+  fill: $('hero' + i).querySelector('.hpbar .fill'), card: $('card' + i),
+  cardFill: $('cardFill' + i), cardTxt: $('cardTxt' + i),
+  hp: d.max, maxHp: d.max
+}));
 
-  function renderHeroes() {
-    heroes.forEach(h => {
-      h.fill.style.width = Math.max(0, h.hp / h.max * 100) + '%';
-      h.el.classList.toggle('dead', h.hp <= 0);
-    });
+let stage = 1, enemyIdx = 0, enemyMax = 170, enemyHp = 170;
+let gold = 0, kills = 0, xp = 0, level = 1, combo = 0;
+let paused = false, speed = 1, busy = false;
+const dur = ms => ms / speed;
+const rand = (a, b) => Math.round(a + Math.random() * (b - a));
+const wait = ms => new Promise(res => {
+  let left = ms / speed;
+  const tick = () => { if (paused) { setTimeout(tick, 70); return; } left -= 60; if (left <= 0) res(); else setTimeout(tick, 60); };
+  tick();
+});
+
+/* ---------- rendu UI ---------- */
+function render() {
+  heroes.forEach(h => {
+    const pct = Math.max(0, h.hp / h.maxHp * 100);
+    h.fill.style.width = pct + '%';
+    h.fill.style.background = pct > 35 ? '' : 'linear-gradient(180deg,#ffb09d,#d92b2b)';
+    h.cardFill.style.width = pct + '%';
+    h.cardFill.style.background = pct > 35 ? '' : 'linear-gradient(180deg,#ffb09d,#d92b2b)';
+    h.cardTxt.textContent = Math.max(0, Math.ceil(h.hp)) + ' / ' + h.maxHp + ' PV';
+    h.el.classList.toggle('dead', h.hp <= 0);
+    h.card.classList.toggle('dead', h.hp <= 0);
+  });
+  $('enemyHp').style.width = Math.max(0, enemyHp / enemyMax * 100) + '%';
+  $('enemyName').textContent = ENEMIES[enemyIdx].name + ' niv.' + stage;
+  $('stageBig').textContent = 'STAGE ' + stage;
+  $('stageSub').textContent = '⚔️ ' + ENEMIES[enemyIdx].name + ' ⚔️';
+  $('goldPill').textContent = '🪙 ' + gold.toLocaleString('fr-FR');
+  $('killsPill').textContent = '💀 ' + kills + ' victoire' + (kills > 1 ? 's' : '');
+  $('lvlTxt').textContent = '⭐ NIVEAU ' + level;
+  $('xpTxt').textContent = xp + ' / 100 XP';
+  $('xpFill').style.width = xp + '%';
+  comboEl.style.opacity = combo >= 3 ? '1' : '0';
+  if (combo >= 3) comboEl.textContent = '🔥 COMBO x' + combo;
+}
+function showBanner(t, s) {
+  $('bannerT').textContent = t; $('bannerS').textContent = s || '';
+  banner.classList.remove('show'); void banner.offsetWidth; banner.classList.add('show');
+  setTimeout(() => banner.classList.remove('show'), 1950);
+}
+function popCombo() {
+  if (combo < 3) return;
+  comboEl.animate([
+    { transform: 'translateX(-50%) scale(1.45) rotate(-2deg)' },
+    { transform: 'translateX(-50%) scale(1) rotate(0deg)' }
+  ], { duration: dur(180), easing: 'ease-out' });
+}
+
+/* ---------- effets visuels ---------- */
+const centerOf = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r }; };
+function spawnTextAt(x, y, txt, cls) {
+  const d = document.createElement('div');
+  d.className = 'dmg' + (cls ? ' ' + cls : ''); d.textContent = txt;
+  d.style.left = (x - 24 + rand(-16, 16)) + 'px'; d.style.top = (y - 18) + 'px';
+  fx.appendChild(d); setTimeout(() => d.remove(), 920);
+}
+function spawnTextOn(el, txt, cls) { const c = centerOf(el); spawnTextAt(c.x, c.r.top + 8, txt, cls); }
+
+function burst(x, y, color, n, power) {
+  for (let i = 0; i < (n || 12); i++) {
+    const p = document.createElement('div'); p.className = 'particle';
+    const s = rand(4, 9);
+    p.style.cssText = `left:${x}px;top:${y}px;width:${s}px;height:${s}px;background:${color};box-shadow:0 0 8px ${color};`;
+    fx.appendChild(p);
+    const ang = Math.random() * Math.PI * 2, dist = rand(26, power || 75);
+    const a = p.animate([
+      { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+      { transform: `translate(${Math.cos(ang) * dist - s / 2}px,${Math.sin(ang) * dist - s / 2 + 22}px) scale(0)`, opacity: 0 }
+    ], { duration: dur(rand(340, 560)), easing: 'cubic-bezier(.17,.67,.35,1)' });
+    a.onfinish = () => p.remove();
   }
-  function renderEnemy() {
-    document.getElementById('enemyHp').style.width = Math.max(0, enemyHp / enemyMax * 100) + '%';
-    document.getElementById('enemyName').textContent = ENEMIES[enemyIdx].name + ' niv.' + stage;
-    hud.textContent = '⚔️ STAGE ' + stage + ' — ' + ENEMIES[enemyIdx].name + ' ⚔️';
-  }
-  function render() { renderHeroes(); renderEnemy(); }
+}
+function ring(x, y, color, size) {
+  const r = document.createElement('div'); r.className = 'ring';
+  const s = size || 16;
+  r.style.cssText = `left:${x - s / 2}px;top:${y - s / 2}px;width:${s}px;height:${s}px;border:4px solid ${color};box-shadow:0 0 18px ${color};`;
+  fx.appendChild(r);
+  const a = r.animate([
+    { transform: 'scale(.4)', opacity: 1 },
+    { transform: 'scale(4.2)', opacity: 0 }
+  ], { duration: dur(420), easing: 'ease-out' });
+  a.onfinish = () => r.remove();
+}
+function slashAt(x, y, color, rot, scale) {
+  const s = document.createElement('div'); s.className = 'slash';
+  const size = 150;
+  s.style.cssText = `left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;`;
+  s.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%"><path d="M8 88 Q 42 8 94 14" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/><path d="M16 94 Q 50 22 88 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+  fx.appendChild(s);
+  const a = s.animate([
+    { transform: `rotate(${rot}deg) scale(${.5 * (scale || 1)})`, opacity: 1 },
+    { transform: `rotate(${rot + 14}deg) scale(${1.35 * (scale || 1)})`, opacity: 0 }
+  ], { duration: dur(300), easing: 'ease-out' });
+  a.onfinish = () => s.remove();
+}
+function screenShake(power) {
+  const p = power || 7, frames = [];
+  for (let i = 0; i < 5; i++) frames.push({ transform: `translate(${rand(-p, p)}px,${rand(-p, p)}px)` });
+  frames.push({ transform: 'translate(0,0)' });
+  arena.animate(frames, { duration: dur(280), easing: 'ease-out' });
+}
+function knockback(wrap, dir, power) {
+  const p = power || 18;
+  wrap.animate([
+    { transform: `translateX(${dir * p}px) rotate(${dir * 2.5}deg)` },
+    { transform: `translateX(${-dir * p * .35}px) rotate(${-dir}deg)` },
+    { transform: 'translateX(0) rotate(0deg)' }
+  ], { duration: dur(380), easing: 'ease-out' });
+}
+function flashImg(img, color) {
+  img.animate([
+    { filter: 'brightness(2.6) saturate(.2)' },
+    { filter: 'brightness(1.4)' },
+    { filter: 'drop-shadow(0 8px 6px rgba(0,0,0,.5))' }
+  ], { duration: dur(320), easing: 'ease-out' });
+}
+function afterimage(wrap) {
+  const img = wrap.querySelector('.sprite'), r = img.getBoundingClientRect();
+  const c = img.cloneNode();
+  c.className = 'afterimg'; c.style.animation = 'none';
+  c.style.cssText += `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`;
+  fx.appendChild(c);
+  const a = c.animate([{ opacity: .5 }, { opacity: 0, transform: 'translateX(-14px)' }], { duration: dur(300) });
+  a.onfinish = () => c.remove();
+}
+function castGlow(img, color) {
+  img.animate([
+    { filter: 'brightness(1)' },
+    { filter: `brightness(1.55) drop-shadow(0 0 22px ${color})` },
+    { filter: 'brightness(1)' }
+  ], { duration: dur(650), easing: 'ease-in-out' });
+}
 
-  function spawnText(targetEl, txt, cls) {
-    const d = document.createElement('div');
-    d.className = 'dmg' + (cls ? ' ' + cls : ''); d.textContent = txt;
-    const r = targetEl.getBoundingClientRect();
-    d.style.left = (r.left + r.width / 2 - 20 + Math.random() * 36) + 'px';
-    d.style.top = (r.top + 4) + 'px';
-    document.body.appendChild(d);
-    setTimeout(() => d.remove(), 860);
-  }
-  function animate(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms || 300); }
-  const rand = ([a, b]) => Math.round(a + Math.random() * (b - a));
-
-  function nextEnemy() {
-    stage++; enemyIdx = (stage - 1) % ENEMIES.length;
-    enemyMax = 240 + stage * 45; enemyHp = enemyMax;
-    enemySprite.src = ENEMIES[enemyIdx].src;
-    enemyUnit.classList.remove('dead');
-    heroes.forEach(h => { if (h.hp > 0) h.hp = Math.min(h.max, h.hp + h.max * 0.25); }); // répit entre stages
-    render();
-  }
-  function resetGame() {
-    stage = 1; enemyIdx = 0; enemyMax = 260; enemyHp = 260; turn = 0;
-    enemySprite.src = ENEMIES[0].src;
-    enemyUnit.classList.remove('dead');
-    heroes.forEach(h => h.hp = h.max);
-    render();
-  }
-
-  function heroAttack() {
-    if (paused || enemyHp <= 0) return;
-    // prochain héros vivant dans l'ordre de l'équipe
-    for (let k = 0; k < 4; k++) {
-      const i = (turn + k) % 4;
-      if (heroes[i].hp > 0) { turn = (i + 1) % 4; doHeroAttack(i); return; }
+/* projectile qui vole d'un point à un autre, puis déclenche l'impact */
+function projectile(fromPt, toPt, kind, ms, chargeMs) {
+  return new Promise(res => {
+    const el = document.createElement('div');
+    const ang = Math.atan2(toPt.y - fromPt.y, toPt.x - fromPt.x);
+    if (kind === 'arrow') {
+      el.className = 'proj-arrow';
+      el.innerHTML = `<svg viewBox="0 0 64 22" width="64" height="22"><line x1="4" y1="11" x2="52" y2="11" stroke="#8a5a2b" stroke-width="4" stroke-linecap="round"/><path d="M52 3 L64 11 L52 19 Z" fill="#cfd6dd"/><path d="M4 11 L14 4 M4 11 L14 18" stroke="#e33" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+    } else {
+      el.className = kind === 'dark' ? 'proj-dark' : kind === 'gold' ? 'proj-gold' : 'proj-fire';
     }
-  }
-  function doHeroAttack(i) {
-    const h = heroes[i];
-    let dmg = rand(h.dmg);
-    const crit = Math.random() < (h.critChance || .15);
-    if (crit) dmg = Math.round(dmg * 1.7);
-    enemyHp = Math.max(0, enemyHp - dmg);
-    animate(h.el, 'lunge', 260); animate(enemyUnit, 'hit', 300);
-    spawnText(enemySprite, '-' + dmg + (crit ? ' 💥' : ''));
-    render();
+    el.style.left = fromPt.x + 'px'; el.style.top = fromPt.y + 'px';
+    fx.appendChild(el);
+    const dx = toPt.x - fromPt.x, dy = toPt.y - fromPt.y;
+    const trail = (kind === 'arrow') ? null : setInterval(() => {
+      const r = el.getBoundingClientRect();
+      const dot = document.createElement('div'); dot.className = 'particle';
+      const col = kind === 'dark' ? '#b44dff' : kind === 'gold' ? '#ffe45e' : '#ff9a3d';
+      dot.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;width:9px;height:9px;background:${col};box-shadow:0 0 10px ${col};`;
+      fx.appendChild(dot);
+      const ta = dot.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: .9 }, { transform: 'translate(-50%,-30%) scale(0)', opacity: 0 }], { duration: dur(340) });
+      ta.onfinish = () => dot.remove();
+    }, 45);
 
-    // soin de la prêtresse : elle soigne le héros le plus blessé
-    if (h.heal && enemyHp > 0) {
-      const alive = heroes.filter(x => x.hp > 0);
-      const target = alive.reduce((a, b) => (a.hp / a.max < b.hp / b.max ? a : b));
-      const missing = target.max - target.hp;
-      if (missing > 3) {
-        const amount = Math.min(rand(h.heal), missing);
-        target.hp += amount;
-        spawnText(target.el.querySelector('.sprite'), '+' + amount, 'heal');
-        render();
-      }
-    }
+    const finish = () => { if (trail) clearInterval(trail); el.remove(); res(); };
+    const fly = () => {
+      const a = el.animate([
+        { transform: `translate(-50%,-50%) rotate(${ang}rad) scale(1)` },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${ang}rad) scale(1.12)` }
+      ], { duration: dur(ms), easing: 'ease-in' });
+      a.onfinish = finish;
+    };
+    if (chargeMs) {
+      const c = el.animate([{ transform: 'translate(-50%,-50%) scale(.1)' }, { transform: 'translate(-50%,-50%) scale(1.25)' }], { duration: dur(chargeMs), easing: 'ease-out' });
+      c.onfinish = fly;
+    } else fly();
+  });
+}
+function explosionAt(x, y, color) {
+  burst(x, y, color, 16, 95);
+  burst(x, y, '#ffffff', 6, 55);
+  ring(x, y, color, 20);
+}
 
-    if (enemyHp <= 0) {
-      animate(enemyUnit, 'dead', 520);
-      setTimeout(() => { if (!paused) nextEnemy(); }, 560);
-      return;
-    }
-    // l'ennemi riposte après 2 attaques de l'équipe
-    enemyTurns++;
-    if (enemyTurns >= 2) {
-      enemyTurns = 0;
-      setTimeout(enemyAttack, 420);
-    }
-  }
-  function enemyAttack() {
-    if (paused || enemyHp <= 0) return;
-    const aliveIdx = heroes.map((h, i) => h.hp > 0 ? i : -1).filter(i => i >= 0);
-    if (!aliveIdx.length) return;
-    const i = aliveIdx[Math.floor(Math.random() * aliveIdx.length)];
-    const h = heroes[i];
-    const dmg = rand([10 + stage * 2, 20 + stage * 3]);
-    h.hp = Math.max(0, h.hp - dmg);
-    animate(enemyUnit, 'lunge', 260); animate(h.el, 'hit', 300);
-    spawnText(h.el.querySelector('.sprite'), '-' + dmg);
-    render();
-    if (heroes.every(x => x.hp <= 0)) setTimeout(() => { if (!paused) resetGame(); }, 700);
-  }
-
-  document.getElementById('btnPause').onclick = (e) => {
-    paused = !paused;
-    scene.classList.toggle('paused', paused);
-    e.target.textContent = paused ? '▶ Reprendre' : '⏸ Pause';
-  };
-
+/* ---------- dégâts ---------- */
+async function damageEnemy(dmg, crit, pt) {
+  enemyHp = Math.max(0, enemyHp - dmg);
+  combo++; popCombo();
+  spawnTextAt(pt.x, pt.y - 30, '-' + dmg + (crit ? ' 💥' : ''), crit ? 'crit' : '');
   render();
-  setInterval(heroAttack, 950);
+  if (enemyHp <= 0 && !busy) { busy = true; await killEnemy(); busy = false; }
+}
+function damageHero(h, dmg) {
+  h.hp = Math.max(0, h.hp - dmg);
+  combo = 0;
+  spawnTextOn(h.img, '-' + dmg);
+  render();
+}
+
+/* ---------- attaques des héros (chacun a la sienne !) ---------- */
+async function knightAttack(h) {
+  const hr = h.img.getBoundingClientRect(), er = enemySprite.getBoundingClientRect();
+  const dx = Math.max(80, er.left - hr.right - 14);
+  const trail = setInterval(() => afterimage(h.wrap), 65);
+  const dash = h.wrap.animate([
+    { transform: 'translate(0,0) rotate(0deg)' },
+    { transform: `translate(${dx}px,-30px) rotate(3deg)`, offset: .42 },
+    { transform: `translate(${dx}px,2px) rotate(-1deg)`, offset: .58 },
+    { transform: 'translate(0,0) rotate(0deg)' }
+  ], { duration: dur(560), easing: 'ease-in-out' });
+  await wait(240);
+  const c = centerOf(enemySprite);
+  slashAt(c.x, c.y, '#ffffff', rand(-35, 5), 1.15);
+  slashAt(c.x, c.y, '#9adcff', rand(120, 170), .9);
+  burst(c.x, c.y, '#ffe45e', 10, 70);
+  flashImg(enemySprite, '#fff'); knockback(enemyWrap, 1, 16);
+  const crit = Math.random() < .18;
+  await damageEnemy(Math.round(rand(17, 27) * (crit ? 1.7 : 1)), crit, c);
+  await dash.finished.catch(() => {}); clearInterval(trail);
+}
+async function mageAttack(h) {
+  castGlow(h.img, 'rgba(90,160,255,.9)');
+  h.img.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-8px) rotate(-2deg)' }, { transform: 'translateY(0)' }], { duration: dur(420) });
+  const r = h.img.getBoundingClientRect();
+  const from = { x: r.right - r.width * .08, y: r.top + r.height * .24 };
+  const c = centerOf(enemySprite);
+  await projectile(from, c, 'fire', 480, 340);
+  explosionAt(c.x, c.y, '#ff8c2e');
+  screenShake(5); flashImg(enemySprite); knockback(enemyWrap, 1, 14);
+  const crit = Math.random() < .3;
+  await damageEnemy(Math.round(rand(21, 34) * (crit ? 1.7 : 1)), crit, c);
+}
+async function archerAttack(h) {
+  const r = h.img.getBoundingClientRect();
+  h.img.animate([
+    { transform: 'translateX(0)' }, { transform: 'translateX(-9px) rotate(-2deg)', offset: .3 }, { transform: 'translateX(3px)', offset: .6 }, { transform: 'translateX(0)' }
+  ], { duration: dur(380) });
+  const from = { x: r.right - r.width * .04, y: r.top + r.height * .4 };
+  const er = enemySprite.getBoundingClientRect();
+  const to = { x: er.left + er.width * rand(25, 60) / 100, y: er.top + er.height * rand(25, 55) / 100 };
+  await projectile(from, to, 'arrow', 270, 0);
+  burst(to.x, to.y, '#ffe9a8', 7, 45);
+  flashImg(enemySprite); knockback(enemyWrap, 1, 10);
+  const crit = Math.random() < .28;
+  await damageEnemy(Math.round(rand(18, 29) * (crit ? 1.7 : 1)), crit, to);
+}
+async function healerAttack(h) {
+  const alive = heroes.filter(x => x.hp > 0);
+  const target = alive.reduce((a, b) => (a.hp / a.maxHp < b.hp / b.maxHp ? a : b));
+  castGlow(h.img, 'rgba(255,215,90,.95)');
+  if (target.hp < target.maxHp - 4 && target !== h || target.hp < target.maxHp - 25) {
+    const r = h.img.getBoundingClientRect();
+    const from = { x: r.right - r.width * .15, y: r.top + r.height * .22 };
+    const tr = target.img.getBoundingClientRect();
+    const to = { x: tr.left + tr.width / 2, y: tr.top + tr.height * .45 };
+    const len = Math.hypot(to.x - from.x, to.y - from.y);
+    const ang = Math.atan2(to.y - from.y, to.x - from.x);
+    const beam = document.createElement('div'); beam.className = 'beam';
+    beam.style.cssText = `left:${from.x}px;top:${from.y}px;width:${len}px;`;
+    fx.appendChild(beam);
+    beam.animate([
+      { transform: `rotate(${ang}rad) scaleX(0)`, opacity: 1 },
+      { transform: `rotate(${ang}rad) scaleX(1)`, offset: .35 },
+      { transform: `rotate(${ang}rad) scaleX(1)`, opacity: 1, offset: .7 },
+      { transform: `rotate(${ang}rad) scaleX(1)`, opacity: 0 }
+    ], { duration: dur(650), easing: 'ease-out' }).onfinish = () => beam.remove();
+    await wait(300);
+    const amount = Math.min(rand(20, 34), target.maxHp - target.hp);
+    target.hp += amount;
+    spawnTextAt(to.x, to.y - 40, '+' + amount, 'heal');
+    burst(to.x, to.y, '#8dff9a', 10, 55);
+    ring(to.x, to.y, '#7dff8a', 22);
+    castGlow(target.img, 'rgba(130,255,140,.9)');
+    render();
+    await wait(380);
+  } else {
+    // tout le monde est en pleine vie : la prêtresse frappe avec un orbe sacré
+    const r = h.img.getBoundingClientRect();
+    const from = { x: r.right - r.width * .12, y: r.top + r.height * .2 };
+    const c = centerOf(enemySprite);
+    await projectile(from, c, 'gold', 440, 280);
+    explosionAt(c.x, c.y, '#ffe45e');
+    flashImg(enemySprite); knockback(enemyWrap, 1, 10);
+    await damageEnemy(rand(13, 21), false, c);
+  }
+}
+const HERO_ATTACKS = [knightAttack, mageAttack, archerAttack, healerAttack];
+
+/* ---------- attaques de l'ennemi (selon le type) ---------- */
+async function enemyAttack() {
+  const alive = heroes.filter(h => h.hp > 0);
+  if (!alive.length || enemyHp <= 0) return;
+  const target = alive[Math.floor(Math.random() * alive.length)];
+  const dmg = rand(12 + stage * 2, 22 + stage * 3);
+  const tr = target.img.getBoundingClientRect();
+  const tc = { x: tr.left + tr.width / 2, y: tr.top + tr.height / 2 };
+
+  if (enemyIdx === 2) {
+    // le dragon crache un jet de flammes
+    const er = enemySprite.getBoundingClientRect();
+    const from = { x: er.left + er.width * .06, y: er.top + er.height * .34 };
+    for (let i = 0; i < 18; i++) {
+      const p = document.createElement('div'); p.className = 'particle';
+      const s = rand(10, 24);
+      p.style.cssText = `left:${from.x}px;top:${from.y + rand(-8, 8)}px;width:${s}px;height:${s}px;background:radial-gradient(circle,#fff2b0,#ff8c2e 55%,rgba(255,60,0,0) 78%);box-shadow:0 0 14px #ff8c2e;`;
+      fx.appendChild(p);
+      const a = p.animate([
+        { transform: 'translate(0,0) scale(1)', opacity: 1 },
+        { transform: `translate(${tc.x - from.x + rand(-45, 45)}px,${tc.y - from.y + rand(-35, 35)}px) scale(.3)`, opacity: 0 }
+      ], { duration: dur(rand(380, 560)), easing: 'ease-out' });
+      a.onfinish = () => p.remove();
+    }
+    await wait(420);
+  } else if (enemyIdx === 3) {
+    // le démon lance un orbe sombre
+    const er = enemySprite.getBoundingClientRect();
+    const from = { x: er.left + er.width * .2, y: er.top + er.height * .35 };
+    castGlow(enemySprite, 'rgba(180,77,255,.9)');
+    await projectile(from, tc, 'dark', 460, 260);
+    explosionAt(tc.x, tc.y, '#b44dff');
+  } else {
+    // squelette et orc : charge au corps à corps avec slash
+    const er = enemySprite.getBoundingClientRect();
+    const dx = -(er.left - tr.right - 10);
+    const big = enemyIdx === 1;
+    const leap = enemyWrap.animate([
+      { transform: 'translate(0,0)' },
+      { transform: `translate(${dx}px,-20px) rotate(-3deg)`, offset: .45 },
+      { transform: `translate(${dx}px,2px)`, offset: .6 },
+      { transform: 'translate(0,0)' }
+    ], { duration: dur(big ? 620 : 520), easing: 'ease-in-out' });
+    await wait(big ? 290 : 240);
+    slashAt(tc.x, tc.y, big ? '#ff9a3d' : '#ff5e5e', rand(130, 200), big ? 1.3 : 1);
+    burst(tc.x, tc.y, big ? '#ff9a3d' : '#ff5e5e', 12, 80);
+    if (big) screenShake(8);
+    await leap.finished.catch(() => {});
+  }
+  flashImg(target.img); knockback(target.wrap, -1, 20);
+  damageHero(target, dmg);
+  if (heroes.every(h => h.hp <= 0)) await gameOver();
+}
+
+/* ---------- mort de l'ennemi, récompenses, niveau ---------- */
+async function killEnemy() {
+  const c = centerOf(enemySprite);
+  explosionAt(c.x, c.y, '#ffd257');
+  burst(c.x, c.y, '#ffe45e', 22, 130);
+  screenShake(9);
+  const gained = 12 + stage * 4;
+  gold += gained; kills++;
+  spawnTextAt(c.x, c.y - 60, '+' + gained + ' 🪙', 'gold');
+  $('goldPill').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: dur(300) });
+  enemyUnit.classList.add('dead');
+  render();
+  await wait(650);
+
+  // XP + passage de niveau
+  xp += 30;
+  if (xp >= 100) {
+    xp -= 100; level++;
+    heroes.forEach(h => { h.maxHp += 12; h.hp = h.maxHp; });
+    showBanner('⭐ NIVEAU ' + level + ' !', 'Toute l\'équipe est soignée et plus forte');
+    heroes.forEach(h => { burst(centerOf(h.img).x, centerOf(h.img).y, '#ffe45e', 10, 70); castGlow(h.img, 'rgba(255,210,60,.95)'); });
+    render();
+    await wait(900);
+  }
+
+  // stage suivant : portail d'apparition du nouvel ennemi
+  stage++; enemyIdx = (stage - 1) % ENEMIES.length;
+  enemyMax = 165 + stage * 38; enemyHp = enemyMax;
+  enemySprite.src = ENEMIES[enemyIdx].src;
+  enemyUnit.classList.remove('dead');
+  heroes.forEach(h => { // répit entre stages (+ résurrection)
+    if (h.hp <= 0) { h.hp = Math.round(h.maxHp * .35); }
+    else h.hp = Math.min(h.maxHp, h.hp + h.maxHp * .18);
+  });
+  render();
+  const er = enemySprite.getBoundingClientRect();
+  const portal = document.createElement('div'); portal.className = 'portal';
+  const ps = er.height * .85;
+  portal.style.cssText = `left:${er.left + er.width / 2 - ps / 2}px;top:${er.top + er.height * .55 - ps / 2}px;width:${ps}px;height:${ps}px;`;
+  fx.appendChild(portal);
+  portal.animate([
+    { transform: 'rotate(0deg) scale(.3)', opacity: 1 },
+    { transform: 'rotate(260deg) scale(1.15)', opacity: 1, offset: .6 },
+    { transform: 'rotate(340deg) scale(1.3)', opacity: 0 }
+  ], { duration: dur(700), easing: 'ease-out' }).onfinish = () => portal.remove();
+  burst(er.left + er.width / 2, er.top + er.height * .5, '#b44dff', 16, 90);
+  enemyWrap.animate([
+    { transform: 'scale(.15) translateY(46px)', opacity: 0, filter: 'brightness(2.2)' },
+    { transform: 'scale(1.06) translateY(-8px)', opacity: 1, offset: .7 },
+    { transform: 'scale(1) translateY(0)', filter: 'brightness(1)' }
+  ], { duration: dur(620), easing: 'ease-out' });
+  showBanner('STAGE ' + stage, ENEMIES[enemyIdx].name + ' apparaît !');
+  render();
+  await wait(650);
+}
+async function gameOver() {
+  showBanner('💀 ÉQUIPE VAINCUE', 'Retour au stage 1… l\'équipe se relève !');
+  await wait(1600);
+  stage = 1; enemyIdx = 0; enemyMax = 170; enemyHp = 170; combo = 0;
+  enemySprite.src = ENEMIES[0].src;
+  enemyUnit.classList.remove('dead');
+  heroes.forEach(h => { h.hp = h.maxHp; burst(centerOf(h.img).x, centerOf(h.img).y, '#7dff8a', 8, 55); });
+  render();
+}
+
+/* ---------- boucle de combat principale ---------- */
+async function mainLoop() {
+  let turn = 0;
+  while (true) {
+    await wait(500);
+    if (enemyHp <= 0 || heroes.every(h => h.hp <= 0)) continue;
+    // un héros attaque (à tour de rôle), 4 tours = 1 round d'équipe
+    let guard = 0;
+    while (heroes[turn].hp <= 0 && guard++ < 4) turn = (turn + 1) % 4;
+    await HERO_ATTACKS[turn](heroes[turn]);
+    turn = (turn + 1) % 4;
+    // l'ennemi riposte une fois par round complet (après la prêtresse)
+    if (turn === 0 && enemyHp > 0 && heroes.some(h => h.hp > 0)) {
+      await wait(350);
+      await enemyAttack();
+    }
+    await wait(180);
+  }
+}
+
+/* ---------- braises d'ambiance ---------- */
+(function embers() {
+  for (let i = 0; i < 26; i++) {
+    const e = document.createElement('div'); e.className = 'ember';
+    const s = rand(3, 7);
+    e.style.cssText = `left:${rand(1, 98)}vw;width:${s}px;height:${s}px;--sway:${rand(-70, 70)}px;animation-duration:${rand(6, 13)}s;animation-delay:${-rand(0, 12)}s;`;
+    fx.appendChild(e);
+  }
+})();
+
+/* ---------- boutons ---------- */
+$('btnPause').onclick = e => {
+  paused = !paused;
+  scene.classList.toggle('paused', paused);
+  e.target.textContent = paused ? '▶ Reprendre' : '⏸ Pause';
+};
+$('btnSpeed').onclick = e => {
+  speed = speed >= 3 ? 1 : speed + 1;
+  e.target.textContent = '⏩ x' + speed;
+};
+
+render();
+showBanner('⚔️ STAGE 1', 'Que le combat commence !');
+mainLoop();
 </script>
 </body>
 </html>

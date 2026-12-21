@@ -59,8 +59,13 @@ détouré en **transparence** : des PNG prêts à coller dans le jeu, normalisé
 
 Place les sprites les pieds sur le sol de l'arène (comme le fond : à ~87 %
 de la hauteur du fond dark fantasy). Les héros à gauche de l'écran, face aux
-ennemis à droite. La démo `../demo.html` montre l'équipe qui attaque en
-boucle (animation : ils sautent/attaquent à tour de rôle, la prêtresse soigne).
+ennemis à droite. La démo `../demo.html` montre un combat complet façon jeu :
+UI avec cartes d'équipe (PV), stage, or, XP/niveau ; chaque héros a sa propre
+attaque animée (dash + slash du chevalier, boule de feu de la mage, flèche de
+l'archère, rayon de soin de la prêtresse), les ennemis ripostent selon leur
+type (jet de flammes du dragon, orbe sombre du démon, charges de l'orque et
+du squelette), avec impacts, particules, secousses d'écran, critiques,
+combo, flash de dégâts et knockback.
 
 Astuce : `team-preview.jpg` et `enemies-preview.jpg` sont des planches contact
 pour voir tous les sprites d'un coup, pas à utiliser en jeu.
