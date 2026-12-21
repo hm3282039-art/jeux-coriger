@@ -83,6 +83,14 @@ quand elle est pleine, le héros déclenche son **ultime** (Lame du Lion,
 Pluie de Météores, Volée Perforante, Lumière Divine). Sons de jeu en
 WebAudio intégrés (bouton 🔊, aucun fichier audio) : impacts, explosions,
 soins, or, niveau. Boutons Pause et vitesse x1/x2/x3 en haut à droite.
+Boucle de jeu complète façon idle RPG : chaque stage = **3 ennemis puis un
+BOSS** (gros sprite, x4 PV, x3 or, points ●○○ sous le numéro de stage),
+**ennemi doré** rare qui rapporte x6 or, bonus d'or tous les 5 stages, et
+une **boutique** en bas d'écran pour dépenser l'or : Épées (+15% dégâts),
+Boucliers (+20 PV max), Amulettes (+12% charge ultime et soin de la
+prêtresse). La partie (or, stage, améliorations, PV) est **sauvegardée
+automatiquement** dans le navigateur (localStorage) et retrouvée au retour ;
+le bouton 🗑️ Reset (double clic) repart de zéro.
 
 Astuce : `team-preview.jpg` et `enemies-preview.jpg` sont des planches contact
 pour voir tous les sprites d'un coup, pas à utiliser en jeu.
