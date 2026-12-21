@@ -94,6 +94,14 @@
   .upgrade-card.mini { min-width: 74px; padding: 5px 8px; }
   .upgrade-card.mini .up-icon { font-size: 17px; }
   .ui-btn.cant-afford { opacity: .55; }
+  #achPanel { position: absolute; top: 118px; right: 10px; width: min(300px, 46vw); z-index: 32; display: none; max-height: 62vh; overflow-y: auto; }
+  #achPanel.open { display: block; }
+  .ach-item { display: flex; gap: 9px; align-items: center; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.09); font-size: 13px; color: #fff; }
+  .ach-item small { color: #9be7ff; }
+  #tutHint { position: absolute; bottom: 138px; left: 50%; transform: translateX(-50%); z-index: 28; font-size: 13px;
+    font-weight: 800; color: #ffe9a8; padding: 7px 16px; pointer-events: none; white-space: nowrap; }
+  .scene.no-particles .ember { display: none; }
+  @media (max-width: 760px) { #tutHint { bottom: 122px; font-size: 11px; } }
 
   /* ===== BANNERS + COMBO ===== */
   #banner { position: absolute; top: 36%; left: 50%; transform: translate(-50%,-50%); text-align: center; z-index: 35; pointer-events: none; opacity: 0; }
@@ -269,13 +277,17 @@
         <button class="ui-btn" id="btnPause">⏸ Pause</button>
         <button class="ui-btn" id="btnFS" title="Plein écran">⛶</button>
         <button class="ui-btn cant-afford" id="btnMusic" title="Musique d'ambiance">🎵 Off</button>
+        <button class="ui-btn" id="btnAch" title="Succès">🏆</button>
+        <button class="ui-btn" id="btnQuality" title="Particules on/off">✨ Particules</button>
       </div>
-      <div class="version-txt">🚀 v5.0 — amélioration continue</div>
+      <div class="version-txt">🚀 v6.0 — amélioration continue</div>
     </div>
   </div>
 
   <div id="combo"></div>
   <div id="banner"><div class="t" id="bannerT"></div><div class="s" id="bannerS"></div></div>
+  <div class="panel" id="achPanel"><h3>🏆 SUCCÈS</h3><div id="achList"></div></div>
+  <div class="panel" id="tutHint">👉 Bienvenue dans l'arène !</div>
 
   <div class="bottombar">
     <div class="panel xp-panel">
@@ -343,6 +355,7 @@ let stage = 1, inStage = 1, spawnCounter = 0, enemyIdx = 0, enemyMax = 203, enem
 let isBoss = false, isGolden = false, isMegaBoss = false, enemyDmgMul = 1;
 let questIdx = 0, megaKills = 0, chestKills = 0, chestReady = false, offlineReward = 0, offlineMinutes = 0;
 let heroLvl = [0, 0, 0, 0], prestigePts = 0, lastZone = -1, srcMulNow = 1;
+let achDone = [], chestOpened = 0, particlesOn = true;
 let gold = 0, kills = 0, xp = 0, level = 1, combo = 0;
 let swordLvl = 0, shieldLvl = 0, amuletLvl = 0, dmgMul = 1;
 let paused = false, speed = 1, busy = false;
@@ -396,6 +409,14 @@ function render() {
   $('questTxt').textContent = questIdx < QUESTS.length ? '🎯 ' + QUESTS[questIdx].txt + ' (+' + QUESTS[questIdx].reward + ' 🪙)' : '🎯 Toutes les quêtes réussies ! 👑';
   $('btnChest').classList.toggle('ready', chestReady);
   checkQuests();
+  checkAchievements();
+  const tut = (gold >= 30 && swordLvl === 0 && (heroLvl[0] || 0) === 0)
+    ? '👉 Achète ta première amélioration en bas !'
+    : stage < 5 ? '👉 3 ennemis par stage — le 3e est un BOSS'
+    : prestigePts === 0 && stage >= 10 ? '👉 Tu peux PRESTIGE dans la boutique !'
+    : chestReady ? '🎁 Clique le coffre tout en haut !'
+    : '👉 Boss final tous les 5 stages, coffre toutes les 5 victoires';
+  $('tutHint').textContent = tut;
   const zi = Math.floor((stage - 1) / 10) % 5;
   if (zi !== lastZone) {
     scene.classList.remove('zone-0', 'zone-1', 'zone-2', 'zone-3', 'zone-4');
@@ -488,6 +509,7 @@ function spawnTextAt(x, y, txt, cls) {
 function spawnTextOn(el, txt, cls) { const c = centerOf(el); spawnTextAt(c.x, c.r.top + 8, txt, cls); }
 
 function burst(x, y, color, n, power) {
+  if (!particlesOn) return;
   for (let i = 0; i < (n || 12); i++) {
     const p = document.createElement('div'); p.className = 'particle';
     const s = rand(4, 9);
@@ -533,6 +555,7 @@ function screenShake(power) {
 async function hitstop(ms) { scene.classList.add('hitstop'); await wait(ms); scene.classList.remove('hitstop'); }
 function zoomPunch(s) { arena.animate([{ transform: 'scale(1)' }, { transform: `scale(${s || 1.05})` }, { transform: 'scale(1)' }], { duration: dur(380), easing: 'ease-out' }); }
 function dustAt(el, n) {
+  if (!particlesOn) return;
   const r = el.getBoundingClientRect();
   for (let i = 0; i < (n || 8); i++) {
     const p = document.createElement('div'); p.className = 'particle';
@@ -1141,7 +1164,7 @@ function saveGame(force) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       gold, stage, inStage, spawnCounter, isGolden,
-      swordLvl, shieldLvl, amuletLvl, xp, level, kills, questIdx, megaKills, heroLvl, prestigePts, t: Date.now(),
+      swordLvl, shieldLvl, amuletLvl, xp, level, kills, questIdx, megaKills, heroLvl, prestigePts, achDone, chestOpened, particlesOn, t: Date.now(),
       hp: heroes.map(h => Math.round(h.hp))
     }));
   } catch (e) { /* localStorage indisponible : on joue sans sauvegarde */ }
@@ -1156,6 +1179,7 @@ function loadGame() {
     xp = d.xp || 0; level = d.level || 1; kills = d.kills || 0;
     questIdx = d.questIdx || 0; megaKills = d.megaKills || 0; prestigePts = d.prestigePts || 0;
     if (Array.isArray(d.heroLvl)) heroLvl = [0, 1, 2, 3].map(i => d.heroLvl[i] || 0);
+    achDone = Array.isArray(d.achDone) ? d.achDone : []; chestOpened = d.chestOpened || 0; particlesOn = d.particlesOn !== false;
     recalcDmgMul();
     heroes.forEach((h, i) => {
       h.maxHp = h.max + shieldLvl * 20;
@@ -1237,6 +1261,49 @@ $('btnMusic').onclick = e => {
   else if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
 };
 
+
+/* ---------- succes (verifies a chaque rendu) ---------- */
+const ACHIEVEMENTS = [
+  { id: 'first-blood', name: 'Premier sang', desc: 'Vaincre 1 ennemi', check: () => kills >= 1 },
+  { id: 'first-upgrade', name: 'Équipe améliorée', desc: 'Acheter 1 amélioration', check: () => swordLvl + shieldLvl + amuletLvl + heroLvl.reduce((a, b) => a + (b || 0), 0) >= 1 },
+  { id: 'kingslayer', name: 'Tueur de boss final', desc: 'Vaincre un BOSS FINAL 👑', check: () => megaKills >= 1 },
+  { id: 'fifty', name: 'Masse critique', desc: 'Vaincre 50 ennemis', check: () => kills >= 50 },
+  { id: 'prestige', name: 'Renaissance', desc: 'Faire un premier Prestige 🌟', check: () => prestigePts >= 1 },
+  { id: 'treasure', name: 'Chasseur de trésors', desc: 'Ouvrir 3 coffres 🎁', check: () => chestOpened >= 3 },
+  { id: 'conqueror', name: 'Conquérant', desc: 'Atteindre le stage 15', check: () => stage >= 15 },
+  { id: 'overcharged', name: 'Équipe survoltée', desc: "10 niveaux d'équipement de héros au total", check: () => heroLvl.reduce((a, b) => a + (b || 0), 0) >= 10 }
+];
+function renderAchPanel() {
+  $('achList').innerHTML = ACHIEVEMENTS.map(a => {
+    const un = achDone.includes(a.id);
+    return `<div class="ach-item" style="opacity:${un ? 1 : .45}"><span style="font-size:20px;filter:${un ? 'none' : 'grayscale(1)'}">${un ? '🏆' : '🔒'}</span><span><b>${a.name}</b><br><small>${a.desc}</small></span></div>`;
+  }).join('');
+}
+function checkAchievements() {
+  ACHIEVEMENTS.forEach(a => {
+    if (achDone.includes(a.id) || !a.check()) return;
+    achDone.push(a.id);
+    sfxLevelUp();
+    spawnTextAt(window.innerWidth / 2, 212, '🏆 ' + a.name, 'gold');
+    burst(window.innerWidth / 2, 212, '#ffe45e', 16, 90);
+    if ($('achPanel').classList.contains('open')) renderAchPanel();
+  });
+}
+$('btnAch').onclick = e => {
+  initAudio();
+  const panel = $('achPanel');
+  panel.classList.toggle('open');
+  if (panel.classList.contains('open')) renderAchPanel();
+};
+$('btnQuality').onclick = e => {
+  initAudio();
+  particlesOn = !particlesOn;
+  e.currentTarget.textContent = particlesOn ? '✨ Particules' : '✨ Off';
+  e.currentTarget.classList.toggle('cant-afford', !particlesOn);
+  scene.classList.toggle('no-particles', !particlesOn);
+  sfxCoin(); render(); saveGame(true);
+};
+
 /* ---------- braises d'ambiance ---------- */
 (function embers() {
   for (let i = 0; i < 26; i++) {
@@ -1273,7 +1340,7 @@ $('btnReset').onclick = e => {
 $('btnChest').onclick = e => {
   if (!chestReady) return;
   initAudio();
-  chestReady = false; chestKills = 0;
+  chestReady = false; chestKills = 0; chestOpened++;
   const r = e.currentTarget.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const roll = Math.random();
@@ -1303,6 +1370,9 @@ $('btnSpeed').onclick = e => {
 
 loadGame();
 setupLoadedEnemy();
+scene.classList.toggle('no-particles', !particlesOn);
+$('btnQuality').textContent = particlesOn ? '✨ Particules' : '✨ Off';
+$('btnQuality').classList.toggle('cant-afford', !particlesOn);
 render();
 if (offlineReward > 0) {
   const offTxt = offlineMinutes >= 60 ? Math.floor(offlineMinutes / 60) + 'h' : offlineMinutes + ' min';

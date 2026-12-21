@@ -106,6 +106,12 @@ de Lave, Désert d'Aube, Plaines de Neige…) avec bannière d'entrée de zone,
 +3%/point) et **musique d'ambiance** 🎵 synthétisée (bouton on/off).
 La roadmap continue dans `../AMELIORATIONS.md` : à chaque session, la
 prochaine salve de la liste est implémentée automatiquement.
+**v6** : **succès 🏆** débloquables (panneau en haut à droite), **réglage
+qualité** particules on/off, **tutoriel contextuel** en bas d'écran.
+**Boucle automatique** : `scripts/auto-continue.py` tourne en continu
+sans s'arrêter (il suffit de créer un fichier `STOP` pour l'arrêter) :
+il vérifie le jeu, écrit la prochaine tâche dans `NEXT-TASK.md` et tient
+le journal `AUTO-LOG.md` — l'agent reprend la liste à chaque session.
 
 Astuce : `team-preview.jpg` et `enemies-preview.jpg` sont des planches contact
 pour voir tous les sprites d'un coup, pas à utiliser en jeu.

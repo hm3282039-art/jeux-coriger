@@ -43,6 +43,15 @@ version dans la démo (`vX.Y — amélioration continue`), tester, committer.
       permanents (+3% de dégâts chacun, pour toujours)
 - [x] **v5 — Musique d'ambiance** 🎵 synthétisée en WebAudio
       (arpèges doux, bouton on/off, éteinte par défaut)
+- [x] **v6 — Succès 🏆** : panneau dédié (bouton 🏆), 8 exploits
+      débloqués automatiquement avec effet sonore et pluie d'étincelles
+- [x] **v6 — Réglage qualité** ✨ : particules on/off sauvegardé,
+      pour jouer fluide sur mobile
+- [x] **v6 — Tutoriel contextuel** : bulle d'aide qui évolue avec la partie
+      (« Achète ta première amélioration ! », « Tu peux PRESTIGE ! »…)
+- [x] **v6 — Script d'amélioration continue** 🤖 `scripts/auto-continue.py` :
+      boucle qui tourne tant que STOP n'est pas créé, vérifie le jeu,
+      écrit NEXT-TASK.md (prochaine tâche) et AUTO-LOG.md (journal)
 
 ## 🔜 À faire (prochaines salves, par priorité)
 
@@ -51,18 +60,16 @@ version dans la démo (`vX.Y — amélioration continue`), tester, committer.
    version boucle infinie pour chacun, bascule tous les 10 stages
 2. [ ] **Poses de mort / blessure** dessinées pour les 8 persos
    (chute + âme), en plus de la pose d'attaque
-3. [ ] **Succès 🏆** : panneau listant les exploits débloqués
-   (1er boss final, 100 victoires, 1000 🪙 gagnés…)
-4. [ ] **Nouveaux ennemis par zone** : 1 ennemi thématique par zone
+3. [ ] **Nouveaux ennemis par zone** : 1 ennemi thématique par zone
    (squelette de glace en neige, imp de lave en donjon…)
-5. [ ] **Compagnon** : un petit pet qui flotte près de l'équipe,
+4. [ ] **Compagnon** : un petit pet qui flotte près de l'équipe,
    mord l'ennemi de temps en temps, améliorable
-6. [ ] **Mini-carte de progression** : frise des stages 1→N avec boss
+5. [ ] **Mini-carte de progression** : frise des stages 1→N avec boss
    marqués, cliquable pour revoir les zones
-7. [ ] **Réglage qualité** : particules on/off + mode éco pour mobile
-8. [ ] **Tutoriel éclair** : infobulles 1re partie (« Achète une épée ! »)
-9. [ ] **Équilibrage infini** : vérifier la courbe stage 20/50/100
+6. [ ] **Équilibrage infini** : vérifier la courbe stage 20/50/100
    (PV, dégâts, coûts) pour que les stages restent battables à l'infini
+7. [ ] **Sets d'équipement** : bonus de set quand les 4 héros ont le
+   même niveau d'équipement (pack équipe +20%)
 
 ## 📌 Règles de chaque salve
 
