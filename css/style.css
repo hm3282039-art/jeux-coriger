@@ -1,0 +1,252 @@
+/* ============================================================
+   Idle Legends — style.css
+   Thème : dark fantasy propre, responsive, sans dépendance.
+   ============================================================ */
+
+:root {
+  --bg: #0f1220;
+  --bg-2: #171b2e;
+  --card: #1c2138;
+  --card-2: #232946;
+  --border: #2e3560;
+  --text: #eef0ff;
+  --muted: #9aa3c7;
+  --accent: #f5b301;
+  --accent-2: #ff5a5a;
+  --green: #3ddc84;
+  --blue: #4da3ff;
+  --purple: #b388ff;
+  --radius: 16px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  background:
+    radial-gradient(900px 500px at 20% -10%, rgba(77, 163, 255, .18), transparent 60%),
+    radial-gradient(800px 500px at 90% 0%, rgba(245, 179, 1, .12), transparent 55%),
+    var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.app { max-width: 1280px; margin: 0 auto; }
+
+/* ---------- Header ---------- */
+.header {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 16px; flex-wrap: wrap;
+  background: linear-gradient(135deg, var(--card-2), var(--card));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  box-shadow: var(--shadow);
+  margin-bottom: 18px;
+}
+.header-left { display: flex; align-items: center; gap: 14px; }
+.logo { font-size: 38px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); }
+.header h1 { font-size: 26px; letter-spacing: .5px; }
+.subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.pill {
+  background: rgba(255,255,255,.06);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.gold-pill { color: var(--accent); border-color: rgba(245,179,1,.45); }
+
+/* ---------- Boutons ---------- */
+.btn {
+  font: inherit; font-weight: 700; cursor: pointer;
+  border: none; border-radius: 12px;
+  padding: 10px 16px; font-size: 14px;
+  transition: transform .08s ease, filter .15s ease, opacity .15s ease;
+}
+.btn:hover { filter: brightness(1.12); }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn-ghost { background: rgba(255,255,255,.07); color: var(--text); border: 1px solid var(--border); }
+.btn-primary { background: linear-gradient(135deg, var(--accent), #ff8a00); color: #1a1200; }
+.btn-heal { background: linear-gradient(135deg, #2ecc71, #27ae60); color: #fff; width: 100%; margin-top: 14px; }
+.btn-danger { background: rgba(255,90,90,.12); color: #ff8a8a; border: 1px solid rgba(255,90,90,.4); width: 100%; }
+
+/* ---------- Grille principale ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: 300px 1fr 340px;
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 1020px) {
+  .grid { grid-template-columns: 1fr 1fr; }
+  .shop-card { grid-column: 1 / -1; }
+}
+@media (max-width: 680px) {
+  .grid { grid-template-columns: 1fr; }
+  body { padding: 12px; }
+}
+
+.card {
+  background: linear-gradient(180deg, var(--card-2), var(--card));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.card h2 { font-size: 18px; margin-bottom: 14px; }
+.card h3 { font-size: 14px; margin: 16px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+
+/* ---------- Héros ---------- */
+.hero-img-wrap { position: relative; text-align: center; margin-bottom: 14px; }
+.hero-img-wrap img {
+  width: 150px; height: 150px; object-fit: contain;
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,.45));
+}
+.level-badge {
+  position: absolute; right: 50%; transform: translateX(58px); bottom: 6px;
+  background: linear-gradient(135deg, var(--accent), #ff8a00);
+  color: #1a1200; font-weight: 800; font-size: 12px;
+  padding: 4px 10px; border-radius: 999px;
+}
+
+.bar-block { margin-bottom: 12px; }
+.bar-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+.bar-label span:last-child { color: var(--muted); font-weight: 600; }
+.bar { height: 14px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; }
+.bar-fill { height: 100%; width: 100%; border-radius: 999px; transition: width .25s ease; }
+.hp-bar .bar-fill { background: linear-gradient(90deg, #ff5a5a, #ff8a5a); }
+.xp-bar .bar-fill { background: linear-gradient(90deg, var(--purple), var(--blue)); }
+.enemy-hp-bar .bar-fill { background: linear-gradient(90deg, #ff3b3b, #ff7a3b); }
+
+.stats { list-style: none; margin-top: 6px; }
+.stats li {
+  display: flex; justify-content: space-between;
+  padding: 8px 10px; border-radius: 10px; font-size: 14px;
+}
+.stats li:nth-child(odd) { background: rgba(255,255,255,.04); }
+.stats strong { color: var(--accent); }
+
+/* ---------- Arène ---------- */
+.arena-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.zone-progress { color: var(--muted); font-size: 13px; font-weight: 700; }
+
+.arena {
+  position: relative;
+  display: flex; align-items: center; justify-content: space-around;
+  gap: 8px;
+  background:
+    radial-gradient(500px 220px at 50% 110%, rgba(245,179,1,.14), transparent 60%),
+    linear-gradient(180deg, #141830, #0d1022);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px 10px 16px;
+  margin: 12px 0;
+  min-height: 240px;
+  overflow: hidden;
+}
+.fighter { text-align: center; width: 42%; }
+.fighter img {
+  width: 130px; height: 130px; object-fit: contain;
+  filter: drop-shadow(0 12px 16px rgba(0,0,0,.5));
+}
+.fighter-name { font-weight: 800; font-size: 14px; margin-top: 4px; }
+.vs { font-size: 30px; opacity: .9; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { transform: scale(1);} 50% { transform: scale(1.18);} }
+
+.mini-bar { height: 8px; background: rgba(0,0,0,.4); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+.mini-bar > div { height: 100%; width: 100%; background: var(--green); transition: width .2s ease; }
+.mini-bar.enemy-mini > div { background: var(--accent-2); }
+
+.enemy-block { margin-top: 4px; }
+.arena-status { text-align: center; color: var(--muted); font-size: 14px; min-height: 22px; margin: 6px 0 2px; font-weight: 600; }
+
+/* Animations de combat */
+.attacking { animation: lunge .28s ease; }
+@keyframes lunge { 0%{transform:translateX(0);} 40%{transform:translateX(14px) scale(1.06);} 100%{transform:translateX(0);} }
+.enemy-attacking { animation: lunge-l .28s ease; }
+@keyframes lunge-l { 0%{transform:translateX(0);} 40%{transform:translateX(-14px) scale(1.06);} 100%{transform:translateX(0);} }
+.hit { animation: hitshake .25s ease; }
+@keyframes hitshake { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-5px);} 75%{transform:translateX(5px);} }
+.dying { animation: die .45s ease forwards; }
+@keyframes die { to { opacity: 0; transform: translateY(14px) scale(.85); } }
+.boss-glow img { filter: drop-shadow(0 0 18px rgba(255,80,80,.85)) drop-shadow(0 12px 16px rgba(0,0,0,.5)); }
+
+/* Dégâts flottants */
+.fx-layer { position: absolute; inset: 0; pointer-events: none; }
+.float-dmg {
+  position: absolute; font-weight: 900; font-size: 22px;
+  text-shadow: 0 2px 8px rgba(0,0,0,.7);
+  animation: floatUp 1s ease-out forwards;
+  transform: translate(-50%, -50%);
+}
+.float-dmg.hero-dmg { color: #ffd54d; }
+.float-dmg.enemy-dmg { color: #ff6b6b; font-size: 18px; }
+.float-dmg.crit { color: #ff9f1a; font-size: 30px; }
+.float-dmg.heal { color: var(--green); font-size: 18px; }
+.float-dmg.loot { color: var(--accent); font-size: 16px; }
+@keyframes floatUp {
+  0% { opacity: 0; margin-top: 10px; }
+  15% { opacity: 1; }
+  100% { opacity: 0; margin-top: -46px; }
+}
+
+/* Journal */
+.log { list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 170px; overflow: hidden; }
+.log li {
+  background: rgba(255,255,255,.04);
+  border-left: 3px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color: var(--muted);
+  animation: slideIn .25s ease;
+}
+.log li strong { color: var(--text); }
+.log li.win { border-left-color: var(--green); }
+.log li.loot { border-left-color: var(--accent); }
+.log li.danger { border-left-color: var(--accent-2); color: #ffb3b3; }
+@keyframes slideIn { from { opacity: 0; transform: translateY(-4px);} to { opacity: 1; transform: none;} }
+
+/* ---------- Boutique ---------- */
+.shop-hint { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+.shop { display: flex; flex-direction: column; gap: 10px; }
+.shop-item {
+  display: flex; align-items: center; gap: 12px;
+  background: rgba(255,255,255,.04);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.shop-icon { font-size: 28px; width: 44px; height: 44px; display: grid; place-items: center; background: rgba(0,0,0,.25); border-radius: 10px; }
+.shop-info { flex: 1; min-width: 0; }
+.shop-name { font-weight: 800; font-size: 14px; }
+.shop-desc { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.shop-level { color: var(--accent); font-size: 12px; font-weight: 800; }
+.shop-buy { white-space: nowrap; }
+
+.sep { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+.save-note { color: var(--muted); font-size: 12px; text-align: center; margin-top: 12px; line-height: 1.5; }
+
+/* ---------- Modal ---------- */
+.modal {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(5,6,14,.72);
+  display: grid; place-items: center; padding: 20px;
+}
+.modal.hidden { display: none; }
+.modal-box {
+  background: linear-gradient(180deg, var(--card-2), var(--card));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 26px; max-width: 420px; width: 100%;
+  text-align: center; box-shadow: var(--shadow);
+}
+.modal-box h2 { margin-bottom: 12px; }
+.modal-box p { color: var(--muted); line-height: 1.6; margin-bottom: 18px; white-space: pre-line; }

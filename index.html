@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Idle Legends — RPG Auto-Combat</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- ===== HEADER ===== -->
+    <header class="header">
+      <div class="header-left">
+        <span class="logo">⚔️</span>
+        <div>
+          <h1>Idle Legends</h1>
+          <p class="subtitle">RPG auto-combat · ton héros se bat tout seul</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="pill gold-pill">🪙 <span id="gold">0</span></div>
+        <div class="pill">🏆 Kills : <span id="kills">0</span></div>
+        <button id="btn-pause" class="btn btn-ghost" title="Pause / Reprendre">⏸ Pause</button>
+        <button id="btn-speed" class="btn btn-ghost" title="Vitesse du jeu">▶ ×1</button>
+      </div>
+    </header>
+
+    <!-- ===== MAIN GRID ===== -->
+    <main class="grid">
+      <!-- HÉROS -->
+      <section class="card hero-card">
+        <h2>🛡️ Ton héros</h2>
+        <div class="hero-img-wrap">
+          <img id="hero-img" src="assets/images/hero.png" alt="Héros" />
+          <span id="hero-level-badge" class="level-badge">Nv. 1</span>
+        </div>
+
+        <div class="bar-block">
+          <div class="bar-label"><span>❤️ PV</span><span id="hp-text">100 / 100</span></div>
+          <div class="bar hp-bar"><div id="hp-fill" class="bar-fill"></div></div>
+        </div>
+
+        <div class="bar-block">
+          <div class="bar-label"><span>✨ XP</span><span id="xp-text">0 / 50</span></div>
+          <div class="bar xp-bar"><div id="xp-fill" class="bar-fill"></div></div>
+        </div>
+
+        <ul class="stats">
+          <li><span>⚔️ Attaque</span><strong id="stat-atk">10</strong></li>
+          <li><span>🛡️ Défense</span><strong id="stat-def">2</strong></li>
+          <li><span>🎯 Critique</span><strong id="stat-crit">5%</strong></li>
+          <li><span>💥 DPS</span><strong id="stat-dps">8</strong></li>
+          <li><span>⚡ Vitesse</span><strong id="stat-speed">1.20s</strong></li>
+          <li><span>💚 Régén.</span><strong id="stat-regen">0/s</strong></li>
+        </ul>
+
+        <button id="btn-heal" class="btn btn-heal">🧪 Potion — Soin complet <span id="heal-cost"></span></button>
+      </section>
+
+      <!-- ARÈNE -->
+      <section class="card arena-card">
+        <div class="arena-top">
+          <h2 id="zone-name">🌲 Forêt Verte</h2>
+          <span id="zone-progress" class="zone-progress">Niveau 1</span>
+        </div>
+
+        <div class="arena" id="arena">
+          <div class="fighter hero-fighter">
+            <img src="assets/images/hero.png" alt="Héros" id="arena-hero" />
+            <div class="fighter-name">Chevalier</div>
+            <div class="mini-bar"><div id="hero-mini-fill"></div></div>
+          </div>
+
+          <div class="vs">⚔️</div>
+
+          <div class="fighter enemy-fighter" id="enemy-fighter">
+            <img src="assets/images/enemy-slime.png" alt="Ennemi" id="enemy-img" />
+            <div class="fighter-name" id="enemy-name">Slime</div>
+            <div class="mini-bar enemy-mini"><div id="enemy-mini-fill"></div></div>
+          </div>
+
+          <div id="fx-layer" class="fx-layer"></div>
+        </div>
+
+        <div class="bar-block enemy-block">
+          <div class="bar-label"><span id="enemy-label">Slime · Nv. 1</span><span id="enemy-hp-text">30 / 30</span></div>
+          <div class="bar enemy-hp-bar"><div id="enemy-hp-fill" class="bar-fill"></div></div>
+        </div>
+
+        <div class="arena-status" id="arena-status">Le combat démarre…</div>
+
+        <h3 class="log-title">📜 Journal de combat</h3>
+        <ul id="log" class="log"></ul>
+      </section>
+
+      <!-- BOUTIQUE -->
+      <section class="card shop-card">
+        <h2>🛒 Améliorations</h2>
+        <p class="shop-hint">Dépense ton or pour devenir plus fort. Le combat continue tout seul !</p>
+        <div id="shop" class="shop"></div>
+
+        <hr class="sep" />
+        <button id="btn-reset" class="btn btn-danger">🗑 Réinitialiser la partie</button>
+        <p class="save-note">💾 Sauvegarde automatique dans ton navigateur.<br/>Tu peux fermer l'onglet, la progression continue hors-ligne.</p>
+      </section>
+    </main>
+
+    <!-- MODAL OFFLINE -->
+    <div id="offline-modal" class="modal hidden">
+      <div class="modal-box">
+        <h2>🌙 Pendant ton absence…</h2>
+        <p id="offline-text"></p>
+        <button id="offline-close" class="btn btn-primary">Récupérer 🎁</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
