@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Idle RPG — Arène de combat auto infini</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, Arial, sans-serif; }
+  body { background: #1a2b1a; overflow: hidden; height: 100vh; }
+
+  /* ===== FOND QUI DÉFILE À L'INFINI (version boucle sans raccord) ===== */
+  .scene { position: relative; width: 100%; height: 100vh; overflow: hidden; }
+  .strip {
+    position: absolute; inset: 0; display: flex; width: max-content; height: 100%;
+    animation: slide 36s linear infinite;
+  }
+  .strip img { height: 100%; width: auto; display: block; }
+  @keyframes slide { to { transform: translateX(-50%); } }
+  .scene.paused .strip, .scene.paused .char { animation-play-state: paused; }
+
+  /* ===== HUD ===== */
+  .hud {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(20, 15, 5, .65); color: #ffe9a8; padding: 8px 22px;
+    border-radius: 999px; border: 2px solid #ffd257; font-weight: 800;
+    font-size: clamp(15px, 2.5vw, 24px); letter-spacing: 1px; z-index: 10; white-space: nowrap;
+  }
+  .btn-pause {
+    position: absolute; top: 14px; right: 14px; z-index: 10; cursor: pointer;
+    background: rgba(20, 15, 5, .65); color: #fff; border: 2px solid #ffd257;
+    border-radius: 999px; padding: 8px 16px; font-weight: 700;
+  }
+
+  /* ===== PERSONNAGES (à remplacer par tes sprites) ===== */
+  .char {
+    position: absolute; bottom: 15.5%; z-index: 5; text-align: center;
+    animation: bob 1.2s ease-in-out infinite;
+  }
+  .char .sprite { font-size: clamp(56px, 11vw, 120px); line-height: 1; filter: drop-shadow(0 8px 6px rgba(0,0,0,.45)); display: inline-block; }
+  .char.hero { left: 14%; }
+  .char.monster { right: 14%; }
+  .char.monster .sprite { transform: scaleX(-1); }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+
+  .hpbar {
+    width: clamp(90px, 16vw, 170px); height: 14px; margin: 6px auto 0;
+    background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.85); border-radius: 999px; overflow: hidden;
+  }
+  .hpbar .fill { height: 100%; width: 100%; transition: width .25s; }
+  .hero .fill { background: linear-gradient(#7ee787, #2ea043); }
+  .monster .fill { background: linear-gradient(#ff9a9e, #d92b2b); }
+  .name { color: #fff; font-weight: 800; text-shadow: 0 2px 3px #000; font-size: clamp(12px, 2vw, 17px); margin-top: 4px; }
+
+  .char.lunge .sprite { animation: lunge .28s ease-in-out; }
+  @keyframes lunge { 40% { transform: translateX(38px) scale(1.08) rotate(4deg); } }
+  .char.monster.lunge .sprite { animation: lungeM .28s ease-in-out; }
+  @keyframes lungeM { 40% { transform: scaleX(-1) translateX(38px) scale(1.08) rotate(-4deg); } }
+  .char.hit .sprite { animation: hit .28s; }
+  @keyframes hit { 30% { filter: brightness(2.2) sepia(1) hue-rotate(-50deg); transform: translateX(-6px); } }
+  .char.dead .sprite { animation: die .5s forwards; }
+  @keyframes die { to { transform: scale(.1) rotate(35deg); opacity: 0; } }
+
+  .dmg {
+    position: absolute; z-index: 6; font-weight: 900; font-size: clamp(18px, 3vw, 30px);
+    color: #ffe45e; text-shadow: 0 2px 0 #a33, 0 3px 6px rgba(0,0,0,.6);
+    animation: floatUp .85s ease-out forwards; pointer-events: none;
+  }
+  @keyframes floatUp { to { transform: translateY(-70px); opacity: 0; } }
+
+  .hint {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 10;
+    color: #fff; background: rgba(0,0,0,.45); padding: 6px 14px; border-radius: 999px;
+    font-size: 13px; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+  <div class="scene" id="scene">
+    <!-- Fond en boucle infinie : la même image est répétée, le défilement est sans raccord -->
+    <div class="strip">
+      <img src="assets/idle-rpg-background-loop.jpg" alt="Fond d'arène idle RPG">
+      <img src="assets/idle-rpg-background-loop.jpg" alt="">
+    </div>
+
+    <div class="hud" id="hud">⚔️ STAGE 1 — COMBAT AUTO ⚔️</div>
+    <button class="btn-pause" id="btnPause">⏸ Pause</button>
+
+    <!-- Héros : remplace l'emoji par ton sprite -->
+    <div class="char hero" id="hero">
+      <span class="sprite">🥷</span>
+      <div class="hpbar"><div class="fill" id="heroHp"></div></div>
+      <div class="name">Héros <span id="heroHpTxt"></span></div>
+    </div>
+
+    <!-- Monstre : remplace l'emoji par ton sprite -->
+    <div class="char monster" id="monster">
+      <span class="sprite" id="monsterSprite">👾</span>
+      <div class="hpbar"><div class="fill" id="monsterHp"></div></div>
+      <div class="name" id="monsterName">Monstre</div>
+    </div>
+
+    <div class="hint">👉 Dans ton jeu : remplace 🥷 et 👾 par tes sprites, leurs pieds touchent le sol de l'arène</div>
+  </div>
+
+<script>
+  const scene = document.getElementById('scene');
+  const hero = document.getElementById('hero'), monster = document.getElementById('monster');
+  const hud = document.getElementById('hud');
+  const monsters = [
+    ['👾', 'Envahisseur'], ['🍄‍🟫', 'Champignon fou'], ['🐌', 'Escargot géant'],
+    ['🐛', 'Chenille vorace'], ['🕷️', 'Araignée'], ['👹', 'Ogre']
+  ];
+
+  let stage = 1, heroMax = 100, heroHp = 100, monMax = 60, monHp = 60, paused = false, timer = null;
+
+  function render() {
+    document.getElementById('heroHp').style.width = Math.max(0, heroHp / heroMax * 100) + '%';
+    document.getElementById('heroHpTxt').textContent = Math.max(0, Math.ceil(heroHp)) + '/' + heroMax;
+    document.getElementById('monsterHp').style.width = Math.max(0, monHp / monMax * 100) + '%';
+    hud.textContent = '⚔️ STAGE ' + stage + ' — COMBAT AUTO ⚔️';
+  }
+  function spawnDamage(targetEl, val, crit) {
+    const d = document.createElement('div');
+    d.className = 'dmg'; d.textContent = '-' + val + (crit ? ' 💥' : '');
+    const r = targetEl.getBoundingClientRect();
+    d.style.left = (r.left + r.width / 2 - 20 + Math.random() * 30) + 'px';
+    d.style.top = (r.top + 5) + 'px';
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 860);
+  }
+  function animate(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 320); }
+
+  function nextMonster() {
+    stage++;
+    monMax = heroMax = 60 + stage * 18; monHp = monMax;
+    heroHp = Math.min(heroMax, heroHp + heroMax * 0.45); // soin entre les combats
+    const [emoji, name] = monsters[(stage - 1) % monsters.length];
+    document.getElementById('monsterSprite').textContent = emoji;
+    document.getElementById('monsterName').textContent = name + ' niv.' + stage;
+    monster.classList.remove('dead');
+    render();
+  }
+
+  function fight() {
+    if (paused) return;
+    // tour du héros (dégâts critiques 20% du temps)
+    const crit = Math.random() < 0.2;
+    const dmg = Math.round((10 + stage * 2 + Math.random() * 12) * (crit ? 1.8 : 1));
+    monHp -= dmg; animate(hero, 'lunge'); animate(monster, 'hit'); spawnDamage(monster, dmg, crit); render();
+    if (monHp <= 0) { monHp = 0; render(); animate(monster, 'dead'); setTimeout(() => { if (!paused) nextMonster(); }, 550); return; }
+    // tour du monstre
+    setTimeout(() => {
+      if (paused || monHp <= 0) return;
+      const mdmg = Math.round(6 + stage * 1.5 + Math.random() * 9);
+      heroHp -= mdmg; animate(monster, 'lunge'); animate(hero, 'hit'); spawnDamage(hero, mdmg, false); render();
+      if (heroHp <= 0) { // le héros repart au stage 1 avec pleine vie, comme dans les idle RPG
+        stage = 1; heroMax = 100; heroHp = 100; monMax = 78; monHp = 78;
+        document.getElementById('monsterName').textContent = 'Envahisseur niv.1';
+        document.getElementById('monsterSprite').textContent = '👾';
+        monster.classList.remove('dead'); render();
+      }
+    }, 450);
+  }
+
+  document.getElementById('btnPause').onclick = (e) => {
+    paused = !paused;
+    scene.classList.toggle('paused', paused);
+    e.target.textContent = paused ? '▶ Reprendre' : '⏸ Pause';
+  };
+
+  nextMonster(); stage = 1; monMax = 78; monHp = 78; render();
+  timer = setInterval(fight, 1100);
+</script>
+</body>
+</html>
