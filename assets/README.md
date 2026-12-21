@@ -55,6 +55,19 @@ détouré en **transparence** : des PNG prêts à coller dans le jeu, normalisé
 | `enemy3-wyvern.png` | Dragon rouge — ailes déployées, souffle de feu à gauche |
 | `enemy4-demon.png` | Démon cornu — boss, griffes géantes, ailes de chauve-souris |
 
+### Poses d'attaque (`*-attack.png`)
+
+Chaque personnage a une deuxième version **pose d'attaque dessinée**
+(même perso, même style, transparente elle aussi) :
+`hero1-knight-attack.png`, `hero2-mage-attack.png`,
+`hero3-archer-attack.png`, `hero4-healer-attack.png` côté héros, et
+`enemy1-skeleton-attack.png`, `enemy2-orc-attack.png`,
+`enemy3-wyvern-attack.png`, `enemy4-demon-attack.png` côté ennemis.
+En jeu : sprite normal au repos, puis **bascule sur la pose d'attaque
+pendant la frappe** — la démo le fait pour les attaques normales comme
+pour les ultimes, héros et ennemis. Plans contacts :
+`attack-poses-preview.jpg` dans chaque dossier.
+
 ### Utilisation
 
 Place les sprites les pieds sur le sol de l'arène (comme le fond : à ~87 %

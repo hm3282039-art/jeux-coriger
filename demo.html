@@ -248,18 +248,18 @@ const banner = $('banner'), comboEl = $('combo');
 const enemyUnit = $('enemyUnit'), enemySprite = $('enemySprite'), enemyWrap = enemyUnit.querySelector('.sprite-wrap');
 
 const ENEMIES = [
-  { src: 'assets/enemies/enemy1-skeleton.png', name: 'Squelette maudit' },
-  { src: 'assets/enemies/enemy2-orc.png',      name: 'Orc brute' },
-  { src: 'assets/enemies/enemy3-wyvern.png',   name: 'Dragon rouge' },
-  { src: 'assets/enemies/enemy4-demon.png',    name: 'Démon cornu' }
+  { src: 'assets/enemies/enemy1-skeleton.png', atk: 'assets/enemies/enemy1-skeleton-attack.png', name: 'Squelette maudit' },
+  { src: 'assets/enemies/enemy2-orc.png',      atk: 'assets/enemies/enemy2-orc-attack.png',      name: 'Orc brute' },
+  { src: 'assets/enemies/enemy3-wyvern.png',   atk: 'assets/enemies/enemy3-wyvern-attack.png',   name: 'Dragon rouge' },
+  { src: 'assets/enemies/enemy4-demon.png',    atk: 'assets/enemies/enemy4-demon-attack.png',    name: 'Démon cornu' }
 ];
-ENEMIES.forEach(e => { const i = new Image(); i.src = e.src; });
+ENEMIES.forEach(e => { const i = new Image(); i.src = e.src; const a = new Image(); a.src = e.atk; });
 
 const HERO_DEFS = [
-  { name: 'Chevalier', icon: '🛡️', img: 'assets/heroes/hero1-knight.png', max: 130, ultGain: 26 },
-  { name: 'Mage',      icon: '🔮', img: 'assets/heroes/hero2-mage.png',   max: 95, ultGain: 34 },
-  { name: 'Archère',   icon: '🏹', img: 'assets/heroes/hero3-archer.png', max: 105, ultGain: 30 },
-  { name: 'Prêtresse', icon: '✨', img: 'assets/heroes/hero4-healer.png', max: 100, ultGain: 27 }
+  { name: 'Chevalier', icon: '🛡️', img: 'assets/heroes/hero1-knight.png', atk: 'assets/heroes/hero1-knight-attack.png', max: 130, ultGain: 26 },
+  { name: 'Mage',      icon: '🔮', img: 'assets/heroes/hero2-mage.png', atk: 'assets/heroes/hero2-mage-attack.png',   max: 95, ultGain: 34 },
+  { name: 'Archère',   icon: '🏹', img: 'assets/heroes/hero3-archer.png', atk: 'assets/heroes/hero3-archer-attack.png', max: 105, ultGain: 30 },
+  { name: 'Prêtresse', icon: '✨', img: 'assets/heroes/hero4-healer.png', atk: 'assets/heroes/hero4-healer-attack.png', max: 100, ultGain: 27 }
 ];
 // cartes d'équipe dans le HUD
 const cardsBox = $('heroCards');
@@ -275,8 +275,9 @@ const heroes = HERO_DEFS.map((d, i) => ({
   el: $('hero' + i), wrap: $('hero' + i).querySelector('.sprite-wrap'), img: $('hero' + i).querySelector('.sprite'),
   fill: $('hero' + i).querySelector('.hpbar .fill'), card: $('card' + i),
   cardFill: $('cardFill' + i), cardTxt: $('cardTxt' + i),
-  hp: d.max, maxHp: d.max, ult: 0, ultGain: d.ultGain, ultFill: $('ultFill' + i)
+  hp: d.max, maxHp: d.max, ult: 0, ultGain: d.ultGain, ultFill: $('ultFill' + i), atkSrc: d.atk, imgSrc: d.img
 }));
+HERO_DEFS.forEach(d => { const i = new Image(); i.src = d.atk; });
 
 let stage = 1, enemyIdx = 0, enemyMax = 170, enemyHp = 170;
 let gold = 0, kills = 0, xp = 0, level = 1, combo = 0;
@@ -288,6 +289,22 @@ const wait = ms => new Promise(res => {
   const tick = () => { if (paused) { setTimeout(tick, 70); return; } left -= 60; if (left <= 0) res(); else setTimeout(tick, 60); };
   tick();
 });
+
+/* ---------- poses d'attaque dessinees : le sprite change au moment de frapper ---------- */
+function setPose(img, src) {
+  if (!src || img.getAttribute('src') === src) return;
+  img.src = src;
+  img.animate([
+    { transform: 'scale(1.07)', filter: 'brightness(1.55)' },
+    { transform: 'scale(1)', filter: 'brightness(1)' }
+  ], { duration: dur(190), easing: 'ease-out' });
+}
+const heroAtkPoseOn = h => setPose(h.img, h.atkSrc);
+const heroAtkPoseOff = h => { if (h.hp > 0) setPose(h.img, h.imgSrc); };
+function setEnemyPose(idx, atk) {
+  if (idx !== enemyIdx) return;
+  setPose(enemySprite, atk ? ENEMIES[idx].atk : ENEMIES[idx].src);
+}
 
 /* ---------- rendu UI ---------- */
 function render() {
@@ -547,6 +564,7 @@ function damageHero(h, dmg) {
 
 /* ---------- attaques des héros (chacun a la sienne !) ---------- */
 async function knightAttack(h) {
+  heroAtkPoseOn(h);
   const hr = h.img.getBoundingClientRect(), er = enemySprite.getBoundingClientRect();
   const dx = Math.max(80, er.left - hr.right - 14);
   dustAt(h.img, 7);
@@ -567,8 +585,10 @@ async function knightAttack(h) {
   const crit = Math.random() < .18;
   await damageEnemy(Math.round(rand(17, 27) * (crit ? 1.7 : 1)), crit, c);
   await dash.finished.catch(() => {}); clearInterval(trail);
+  heroAtkPoseOff(h);
 }
 async function mageAttack(h) {
+  heroAtkPoseOn(h);
   castGlow(h.img, 'rgba(90,160,255,.9)'); sfxCast();
   h.img.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-8px) rotate(-2deg)' }, { transform: 'translateY(0)' }], { duration: dur(420) });
   const r = h.img.getBoundingClientRect();
@@ -579,8 +599,10 @@ async function mageAttack(h) {
   screenShake(5); flashImg(enemySprite); knockback(enemyWrap, 1, 14);
   const crit = Math.random() < .3;
   await damageEnemy(Math.round(rand(21, 34) * (crit ? 1.7 : 1)), crit, c);
+  heroAtkPoseOff(h);
 }
 async function archerAttack(h) {
+  heroAtkPoseOn(h);
   const r = h.img.getBoundingClientRect();
   h.img.animate([
     { transform: 'translateX(0)' }, { transform: 'translateX(-9px) rotate(-2deg)', offset: .3 }, { transform: 'translateX(3px)', offset: .6 }, { transform: 'translateX(0)' }
@@ -594,8 +616,10 @@ async function archerAttack(h) {
   flashImg(enemySprite); knockback(enemyWrap, 1, 10);
   const crit = Math.random() < .28;
   await damageEnemy(Math.round(rand(18, 29) * (crit ? 1.7 : 1)), crit, to);
+  heroAtkPoseOff(h);
 }
 async function healerAttack(h) {
+  heroAtkPoseOn(h);
   const alive = heroes.filter(x => x.hp > 0);
   const target = alive.reduce((a, b) => (a.hp / a.maxHp < b.hp / b.maxHp ? a : b));
   castGlow(h.img, 'rgba(255,215,90,.95)');
@@ -624,6 +648,7 @@ async function healerAttack(h) {
     castGlow(target.img, 'rgba(130,255,140,.9)');
     render();
     await wait(380);
+    heroAtkPoseOff(h);
   } else {
     // tout le monde est en pleine vie : la prêtresse frappe avec un orbe sacré
     const r = h.img.getBoundingClientRect();
@@ -633,6 +658,7 @@ async function healerAttack(h) {
     explosionAt(c.x, c.y, '#ffe45e'); sfxExplosion();
     flashImg(enemySprite); knockback(enemyWrap, 1, 10);
     await damageEnemy(rand(13, 21), false, c);
+    heroAtkPoseOff(h);
   }
 }
 const HERO_ATTACKS = [knightAttack, mageAttack, archerAttack, healerAttack];
@@ -640,6 +666,7 @@ const HERO_ATTACKS = [knightAttack, mageAttack, archerAttack, healerAttack];
 
 /* ---------- ULTIMES : vetus quand la jauge violette est pleine ---------- */
 async function knightUlt(h) {
+  heroAtkPoseOn(h);
   showBanner("🛡️ LAME DU LION", "ULTIME du Chevalier !");
   sfxUlt(); zoomPunch(1.07); castGlow(h.img, 'rgba(255,200,80,.95)');
   await wait(650);
@@ -668,8 +695,10 @@ async function knightUlt(h) {
     await wait(130);
   }
   if (stage === s0 && enemyHp > 0) { const c = centerOf(enemySprite); explosionAt(c.x, c.y, '#ffd257'); sfxExplosion(); screenShake(10); }
+  heroAtkPoseOff(h);
 }
 async function mageUlt(h) {
+  heroAtkPoseOn(h);
   showBanner("☄️ PLUIE DE MÉTÉORES", "ULTIME de la Mage !");
   sfxUlt(); castGlow(h.img, 'rgba(90,160,255,.95)');
   await wait(600);
@@ -686,8 +715,10 @@ async function mageUlt(h) {
     await damageEnemy(rand(17, 25), Math.random() < .25, to);
     await wait(90);
   }
+  heroAtkPoseOff(h);
 }
 async function archerUlt(h) {
+  heroAtkPoseOn(h);
   showBanner("🏹 VOLÉE PERFORANTE", "ULTIME de l'Archère !");
   sfxUlt(); castGlow(h.img, 'rgba(255,170,90,.9)');
   await wait(500);
@@ -705,8 +736,10 @@ async function archerUlt(h) {
     await damageEnemy(rand(13, 20), Math.random() < .2, to);
     await wait(60);
   }
+  heroAtkPoseOff(h);
 }
 async function healerUlt(h) {
+  heroAtkPoseOn(h);
   showBanner("✨ LUMIÈRE DIVINE", "ULTIME de la Prêtresse !");
   sfxUlt(); castGlow(h.img, 'rgba(255,215,90,.95)');
   await wait(550);
@@ -741,6 +774,7 @@ async function healerUlt(h) {
     flashImg(enemySprite); knockback(enemyWrap, 1, 18);
     await damageEnemy(rand(34, 48), true, c);
   }
+  heroAtkPoseOff(h);
 }
 const ULTIMATES = [knightUlt, mageUlt, archerUlt, healerUlt];
 
@@ -748,12 +782,14 @@ const ULTIMATES = [knightUlt, mageUlt, archerUlt, healerUlt];
 async function enemyAttack() {
   const alive = heroes.filter(h => h.hp > 0);
   if (!alive.length || enemyHp <= 0) return;
+  const eIdx = enemyIdx;
   const target = alive[Math.floor(Math.random() * alive.length)];
   const dmg = rand(12 + stage * 2, 22 + stage * 3);
   const tr = target.img.getBoundingClientRect();
   const tc = { x: tr.left + tr.width / 2, y: tr.top + tr.height / 2 };
 
   if (enemyIdx === 2) {
+    setEnemyPose(eIdx, true);
     // le dragon crache un jet de flammes
     const er = enemySprite.getBoundingClientRect();
     const from = { x: er.left + er.width * .06, y: er.top + er.height * .34 };
@@ -770,14 +806,18 @@ async function enemyAttack() {
       a.onfinish = () => p.remove();
     }
     await wait(420);
+    setEnemyPose(eIdx, false);
   } else if (enemyIdx === 3) {
+    setEnemyPose(eIdx, true);
     // le démon lance un orbe sombre
     const er = enemySprite.getBoundingClientRect();
     const from = { x: er.left + er.width * .2, y: er.top + er.height * .35 };
     castGlow(enemySprite, 'rgba(180,77,255,.9)'); sfxCast();
     await projectile(from, tc, 'dark', 460, 260);
     explosionAt(tc.x, tc.y, '#b44dff');
+    setEnemyPose(eIdx, false);
   } else {
+    setEnemyPose(eIdx, true);
     // squelette et orc : charge au corps à corps avec slash
     const er = enemySprite.getBoundingClientRect();
     const dx = -(er.left - tr.right - 10);
@@ -794,6 +834,7 @@ async function enemyAttack() {
     burst(tc.x, tc.y, big ? '#ff9a3d' : '#ff5e5e', 12, 80);
     if (big) screenShake(8);
     await leap.finished.catch(() => {});
+    setEnemyPose(eIdx, false);
   }
   flashImg(target.img); knockback(target.wrap, -1, 20);
   damageHero(target, dmg);
