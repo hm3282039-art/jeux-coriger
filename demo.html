@@ -76,6 +76,13 @@
   .up-lvl { font-size: 10px; font-weight: 800; color: #c9a6ff; }
   .up-effect { font-size: 10px; color: #b9f2c0; }
   .up-cost { font-size: 12px; font-weight: 900; color: #ffe45e; }
+  .quest-txt { font-size: 11px; color: #9be7ff; font-weight: 700; margin-top: 4px; }
+  .enemy-unit.megaboss .sprite { height: clamp(215px, 52vh, 420px); filter: drop-shadow(0 0 26px rgba(255,180,40,.95)) drop-shadow(0 0 60px rgba(255,60,0,.55)); }
+  .enemy-unit.megaboss .hpbar.big { height: 26px; border-color: #ffd257; box-shadow: 0 0 16px rgba(255,190,40,.8); }
+  .chest-btn { display: none; font-size: 20px; padding: 6px 14px; }
+  .chest-btn.ready { display: block; animation: chestBounce .45s ease-in-out infinite; }
+  @keyframes chestBounce { 0%,100% { transform: rotate(-6deg) scale(1); } 50% { transform: rotate(6deg) scale(1.18); } }
+  .version-txt { color: rgba(255,233,168,.75); font-size: 11px; font-weight: 700; text-shadow: 0 2px 4px #000; pointer-events: none; text-align: right; }
 
   /* ===== BANNERS + COMBO ===== */
   #banner { position: absolute; top: 36%; left: 50%; transform: translate(-50%,-50%); text-align: center; z-index: 35; pointer-events: none; opacity: 0; }
@@ -238,15 +245,19 @@
       <div class="stage-big" id="stageBig">STAGE 1</div>
       <div class="stage-sub" id="stageSub">Squelette maudit</div>
       <div class="stage-dots" id="stageDots">●○○</div>
+      <div class="quest-txt" id="questTxt">🎯 Bienvenue !</div>
     </div>
     <div class="right-col">
       <div class="panel gold-pill" id="goldPill">🪙 0</div>
+      <button class="ui-btn chest-btn" id="btnChest" title="Coffre cadeau">🎁</button>
       <div class="btn-row">
         <button class="ui-btn" id="btnSound">🔊 Son</button>
         <button class="ui-btn" id="btnSpeed">⏩ x1</button>
         <button class="ui-btn" id="btnReset">🗑️ Reset</button>
         <button class="ui-btn" id="btnPause">⏸ Pause</button>
+        <button class="ui-btn" id="btnFS" title="Plein écran">⛶</button>
       </div>
+      <div class="version-txt">🚀 v4.0 — amélioration continue</div>
     </div>
   </div>
 
@@ -309,7 +320,8 @@ const heroes = HERO_DEFS.map((d, i) => ({
 HERO_DEFS.forEach(d => { const i = new Image(); i.src = d.atk; });
 
 let stage = 1, inStage = 1, spawnCounter = 0, enemyIdx = 0, enemyMax = 203, enemyHp = 203;
-let isBoss = false, isGolden = false, enemyDmgMul = 1;
+let isBoss = false, isGolden = false, isMegaBoss = false, enemyDmgMul = 1;
+let questIdx = 0, megaKills = 0, chestKills = 0, chestReady = false, offlineReward = 0, offlineMinutes = 0;
 let gold = 0, kills = 0, xp = 0, level = 1, combo = 0;
 let swordLvl = 0, shieldLvl = 0, amuletLvl = 0, dmgMul = 1;
 let paused = false, speed = 1, busy = false;
@@ -354,12 +366,15 @@ function render() {
   });
   $('enemyHp').style.width = Math.max(0, enemyHp / enemyMax * 100) + '%';
   $('enemyGhost').style.width = Math.max(0, enemyHp / enemyMax * 100) + '%';
-  $('enemyName').textContent = (isBoss ? '👹 BOSS ' : isGolden ? '⭐ ' : '') + ENEMIES[enemyIdx].name + ' niv.' + stage;
+  $('enemyName').textContent = (isMegaBoss ? '👑 ' : isBoss ? '👹 BOSS ' : isGolden ? '⭐ ' : '') + ENEMIES[enemyIdx].name + ' niv.' + stage;
   $('stageBig').textContent = 'STAGE ' + stage;
-  $('stageSub').textContent = isBoss ? '👹 BOSS — ' + ENEMIES[enemyIdx].name : '⚔️ ' + ENEMIES[enemyIdx].name + ' ⚔️';
+  $('stageSub').textContent = isMegaBoss ? '👑 BOSS FINAL — ' + ENEMIES[enemyIdx].name : isBoss ? '👹 BOSS — ' + ENEMIES[enemyIdx].name : '⚔️ ' + ENEMIES[enemyIdx].name + ' ⚔️';
   $('goldPill').textContent = '🪙 ' + gold.toLocaleString('fr-FR');
   $('killsPill').textContent = '💀 ' + kills + ' victoire' + (kills > 1 ? 's' : '');
   $('stageDots').textContent = '●'.repeat(inStage) + '○'.repeat(Math.max(0, 3 - inStage));
+  $('questTxt').textContent = questIdx < QUESTS.length ? '🎯 ' + QUESTS[questIdx].txt + ' (+' + QUESTS[questIdx].reward + ' 🪙)' : '🎯 Toutes les quêtes réussies ! 👑';
+  $('btnChest').classList.toggle('ready', chestReady);
+  checkQuests();
   updateShopUI();
   saveGame();
   $('lvlTxt').textContent = '⭐ NIVEAU ' + level;
@@ -878,6 +893,7 @@ async function enemyAttack() {
 
 /* ---------- mort de l'ennemi, récompenses, niveau ---------- */
 async function killEnemy() {
+  const wasMega = isMegaBoss, wasBoss = isBoss;
   const c = centerOf(enemySprite);
   explosionAt(c.x, c.y, '#ffd257'); sfxExplosion(); sfxDie();
   burst(c.x, c.y, '#ffe45e', 22, 130);
@@ -890,13 +906,20 @@ async function killEnemy() {
     sa.onfinish = () => p.remove();
   }
   screenShake(9);
-  const gained = Math.round((12 + stage * 4) * (isBoss ? 3 : 1) * (isGolden ? 6 : 1));
+  const gained = Math.round((12 + stage * 4) * (wasMega ? 10 : wasBoss ? 3 : 1) * (isGolden ? 6 : 1));
   gold += gained; kills++; sfxCoin();
+  chestKills++; if (chestKills >= 5) chestReady = true;
+  if (wasMega) megaKills++;
   spawnTextAt(c.x, c.y - 60, '+' + gained + ' 🪙', 'gold');
   $('goldPill').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: dur(300) });
   enemyUnit.classList.add('dead');
   render();
-  showBanner('✅ STAGE ' + stage + ' RÉUSSI !', "+" + gained + " 🪙 pour l'équipe");
+  if (wasMega) {
+    heroes.forEach(h => { h.hp = h.maxHp; h.ult = 100; burst(centerOf(h.img).x, centerOf(h.img).y, '#ffd257', 10, 70); });
+    showBanner('👑 BOSS FINAL VAINCU !', "+" + gained + " 🪙 — équipe soignée, ultimes remplis !");
+  } else {
+    showBanner('✅ STAGE ' + stage + ' RÉUSSI !', "+" + gained + " 🪙 pour l'équipe");
+  }
   await wait(1250);
 
   // XP + passage de niveau
@@ -919,11 +942,13 @@ async function killEnemy() {
   spawnCounter++;
   enemyIdx = spawnCounter % ENEMIES.length;
   isBoss = inStage === 3;
+  isMegaBoss = isBoss && stage % 5 === 0;
   isGolden = !isBoss && Math.random() < 0.08;
-  enemyMax = Math.round((165 + stage * 38) * (isBoss ? 4 : 1)); enemyHp = enemyMax;
-  enemyDmgMul = isBoss ? 1.6 : 1;
+  enemyMax = Math.round((165 + stage * 38) * (isMegaBoss ? 10 : isBoss ? 4 : 1)); enemyHp = enemyMax;
+  enemyDmgMul = isMegaBoss ? 2.2 : isBoss ? 1.6 : 1;
   enemySprite.src = ENEMIES[enemyIdx].src;
   enemyUnit.classList.toggle('boss', isBoss);
+  enemyUnit.classList.toggle('megaboss', isMegaBoss);
   enemyUnit.classList.toggle('golden', isGolden);
   enemyUnit.classList.remove('dead');
   heroes.forEach(h => { // répit entre stages (+ résurrection)
@@ -948,7 +973,7 @@ async function killEnemy() {
     { transform: 'scale(1.06) translateY(-8px)', opacity: 1, offset: .7 },
     { transform: 'scale(1) translateY(0)', filter: 'brightness(1)' }
   ], { duration: dur(620), easing: 'ease-out' });
-  showBanner(isBoss ? '⚠️ BOSS !' : 'STAGE ' + stage, isBoss ? ENEMIES[enemyIdx].name + ' — le boss du stage ' + stage + ' !' : isGolden ? "⭐ ENNEMI DORÉ ! Beaucoup d'or 🪙" : ENEMIES[enemyIdx].name + ' apparaît !');
+  showBanner(isMegaBoss ? '👑 BOSS FINAL !' : isBoss ? '⚠️ BOSS !' : 'STAGE ' + stage, isMegaBoss ? ENEMIES[enemyIdx].name + " — le boss final du stage " + stage + " !" : isBoss ? ENEMIES[enemyIdx].name + ' — le boss du stage ' + stage + ' !' : isGolden ? "⭐ ENNEMI DORÉ ! Beaucoup d'or 🪙" : ENEMIES[enemyIdx].name + ' apparaît !');
   render();
   await wait(650);
 }
@@ -956,9 +981,9 @@ async function gameOver() {
   showBanner('💀 ÉQUIPE VAINCUE', 'Retour au stage 1… l\'équipe se relève !');
   await wait(1600);
   stage = 1; inStage = 1; spawnCounter = 0; enemyIdx = 0; enemyMax = 203; enemyHp = 203; combo = 0;
-  isBoss = false; isGolden = false; enemyDmgMul = 1;
+  isBoss = false; isGolden = false; isMegaBoss = false; enemyDmgMul = 1;
   enemySprite.src = ENEMIES[0].src;
-  enemyUnit.classList.remove('dead', 'boss', 'golden');
+  enemyUnit.classList.remove('dead', 'boss', 'golden', 'megaboss');
   heroes.forEach(h => { h.hp = h.maxHp; burst(centerOf(h.img).x, centerOf(h.img).y, '#7dff8a', 8, 55); });
   render();
 }
@@ -1040,7 +1065,7 @@ function saveGame(force) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       gold, stage, inStage, spawnCounter, isGolden,
-      swordLvl, shieldLvl, amuletLvl, xp, level, kills,
+      swordLvl, shieldLvl, amuletLvl, xp, level, kills, questIdx, megaKills, t: Date.now(),
       hp: heroes.map(h => Math.round(h.hp))
     }));
   } catch (e) { /* localStorage indisponible : on joue sans sauvegarde */ }
@@ -1053,22 +1078,56 @@ function loadGame() {
     spawnCounter = d.spawnCounter || 0; isGolden = !!d.isGolden;
     swordLvl = d.swordLvl || 0; shieldLvl = d.shieldLvl || 0; amuletLvl = d.amuletLvl || 0;
     xp = d.xp || 0; level = d.level || 1; kills = d.kills || 0;
+    questIdx = d.questIdx || 0; megaKills = d.megaKills || 0;
     dmgMul = 1 + swordLvl * .15;
     heroes.forEach((h, i) => {
       h.maxHp = h.max + shieldLvl * 20;
       const sv = (d.hp && d.hp[i]) || h.maxHp;
       h.hp = Math.max(1, Math.min(h.maxHp, sv));
     });
+    if (d.t) {
+      const mins = Math.floor((Date.now() - d.t) / 60000);
+      if (mins >= 1) {
+        offlineMinutes = Math.min(mins, 480);
+        offlineReward = Math.round((12 + stage * 4) * 7 * (1 + swordLvl * .15) * offlineMinutes);
+        gold += offlineReward;
+        heroes.forEach(h => { h.hp = h.maxHp; });
+      }
+    }
   } catch (e) { /* pas de sauvegarde : partie neuve */ }
 }
 function setupLoadedEnemy() {
   enemyIdx = ((spawnCounter % ENEMIES.length) + ENEMIES.length) % ENEMIES.length;
   isBoss = inStage === 3;
-  enemyDmgMul = isBoss ? 1.6 : 1;
-  enemyMax = Math.round((165 + stage * 38) * (isBoss ? 4 : 1)); enemyHp = enemyMax;
+  isMegaBoss = isBoss && stage % 5 === 0;
+  enemyDmgMul = isMegaBoss ? 2.2 : isBoss ? 1.6 : 1;
+  enemyMax = Math.round((165 + stage * 38) * (isMegaBoss ? 10 : isBoss ? 4 : 1)); enemyHp = enemyMax;
   enemySprite.src = ENEMIES[enemyIdx].src;
   enemyUnit.classList.toggle('boss', isBoss);
+  enemyUnit.classList.toggle('megaboss', isMegaBoss);
   enemyUnit.classList.toggle('golden', isGolden);
+}
+
+
+/* ---------- quetes : objectifs avec recompenses en or ---------- */
+const QUESTS = [
+  { txt: 'Vaincre 10 ennemis', reward: 50, check: () => kills >= 10 },
+  { txt: 'Atteindre le stage 5', reward: 100, check: () => stage >= 5 },
+  { txt: 'Acheter une amélioration', reward: 80, check: () => swordLvl + shieldLvl + amuletLvl >= 1 },
+  { txt: 'Vaincre 30 ennemis', reward: 150, check: () => kills >= 30 },
+  { txt: 'Vaincre un BOSS FINAL', reward: 500, check: () => megaKills >= 1 },
+  { txt: 'Atteindre le stage 10', reward: 300, check: () => stage >= 10 },
+  { txt: 'Vaincre 100 ennemis', reward: 600, check: () => kills >= 100 },
+  { txt: 'Atteindre le stage 20', reward: 1000, check: () => stage >= 20 }
+];
+function checkQuests() {
+  while (questIdx < QUESTS.length && QUESTS[questIdx].check()) {
+    const q = QUESTS[questIdx]; questIdx++; gold += q.reward;
+    sfxCoin();
+    spawnTextAt(window.innerWidth / 2, 150, '🎁 Quête : +' + q.reward + ' 🪙', 'gold');
+    burst(window.innerWidth / 2, 150, '#ffe45e', 14, 80);
+    $('goldPill').textContent = '🪙 ' + gold.toLocaleString('fr-FR');
+  }
 }
 
 /* ---------- braises d'ambiance ---------- */
@@ -1104,6 +1163,32 @@ $('btnReset').onclick = e => {
   sfxThud();
   setTimeout(() => { delete btn.dataset.armed; btn.textContent = '🗑️ Reset'; }, 2600);
 };
+$('btnChest').onclick = e => {
+  if (!chestReady) return;
+  initAudio();
+  chestReady = false; chestKills = 0;
+  const r = e.currentTarget.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const roll = Math.random();
+  if (roll < .45) {
+    const g = 30 + stage * 8; gold += g;
+    spawnTextAt(cx, cy - 26, '🎁 +' + g + ' 🪙', 'gold');
+    burst(cx, cy, '#ffe45e', 18, 90); sfxCoin();
+  } else if (roll < .75) {
+    heroes.forEach(h => { if (h.hp > 0) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * .4); });
+    spawnTextAt(cx, cy - 26, "🎁 Soin de toute l'équipe !", 'heal');
+    burst(cx, cy, '#7dff8a', 16, 80); sfxHeal();
+  } else {
+    heroes.forEach(h => { h.ult = Math.min(100, h.ult + 50); });
+    spawnTextAt(cx, cy - 26, '🎁 Ults +50% !', 'gold');
+    burst(cx, cy, '#c084ff', 16, 80); sfxUlt();
+  }
+  render(); saveGame(true);
+};
+$('btnFS').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+};
 $('btnSpeed').onclick = e => {
   speed = speed >= 3 ? 1 : speed + 1;
   e.target.textContent = '⏩ x' + speed;
@@ -1112,7 +1197,12 @@ $('btnSpeed').onclick = e => {
 loadGame();
 setupLoadedEnemy();
 render();
-showBanner(isBoss ? '⚠️ BOSS !' : '⚔️ STAGE ' + stage, isBoss ? ENEMIES[enemyIdx].name + " — le boss du stage " + stage + " !" : 'Que le combat commence !');
+if (offlineReward > 0) {
+  const offTxt = offlineMinutes >= 60 ? Math.floor(offlineMinutes / 60) + 'h' : offlineMinutes + ' min';
+  showBanner('🌙 PENDANT TON ABSENCE', "+" + offlineReward + " 🪙 gagnés en " + offTxt + " !");
+} else {
+  showBanner(isMegaBoss ? '👑 BOSS FINAL !' : isBoss ? '⚠️ BOSS !' : '⚔️ STAGE ' + stage, isMegaBoss ? ENEMIES[enemyIdx].name + " — le boss final du stage " + stage + " !" : isBoss ? ENEMIES[enemyIdx].name + " — le boss du stage " + stage + " !" : 'Que le combat commence !');
+}
 mainLoop();
 </script>
 </body>

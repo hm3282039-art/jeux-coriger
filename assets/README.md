@@ -90,7 +90,15 @@ une **boutique** en bas d'écran pour dépenser l'or : Épées (+15% dégâts),
 Boucliers (+20 PV max), Amulettes (+12% charge ultime et soin de la
 prêtresse). La partie (or, stage, améliorations, PV) est **sauvegardée
 automatiquement** dans le navigateur (localStorage) et retrouvée au retour ;
-le bouton 🗑️ Reset (double clic) repart de zéro.
+le bouton 🗑️ Reset (double clic) repart de zéro. **Amélioration continue
+autonome** : tous les 5 stages, le boss devient un **BOSS FINAL** géant
+(x10 PV, x10 or, soigne l'équipe et remplit les ultimes à la victoire) ;
+**coffre cadeau** 🎁 toutes les 5 victoires (or, soin ou ultimes) ;
+**quêtes** 🎯 affichées sous le stage avec récompenses en or ; **gains
+hors ligne** 🌙 à chaque retour (or gagné pendant l'absence, max 8 h) ;
+bouton plein écran ⛶. La roadmap des prochaines améliorations (zones,
+équipement par héros, prestige…) est dans `../AMELIORATIONS.md` : le jeu
+continue d'être amélioré à chaque session, sans avoir à redemander.
 
 Astuce : `team-preview.jpg` et `enemies-preview.jpg` sont des planches contact
 pour voir tous les sprites d'un coup, pas à utiliser en jeu.
