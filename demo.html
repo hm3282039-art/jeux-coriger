@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Idle RPG — Arène de combat auto infini</title>
+<title>Idle RPG dark fantasy — Arène de combat auto infini</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, Arial, sans-serif; }
-  body { background: #1a2b1a; overflow: hidden; height: 100vh; }
+  body { background: #160a10; overflow: hidden; height: 100vh; }
 
   /* ===== FOND QUI DÉFILE À L'INFINI (version boucle sans raccord) ===== */
   .scene { position: relative; width: 100%; height: 100vh; overflow: hidden; }
@@ -33,7 +33,7 @@
 
   /* ===== PERSONNAGES (à remplacer par tes sprites) ===== */
   .char {
-    position: absolute; bottom: 15.5%; z-index: 5; text-align: center;
+    position: absolute; bottom: 12.5%; /* sol de l'arène dark fantasy */ z-index: 5; text-align: center;
     animation: bob 1.2s ease-in-out infinite;
   }
   .char .sprite { font-size: clamp(56px, 11vw, 120px); line-height: 1; filter: drop-shadow(0 8px 6px rgba(0,0,0,.45)); display: inline-block; }
@@ -78,8 +78,8 @@
   <div class="scene" id="scene">
     <!-- Fond en boucle infinie : la même image est répétée, le défilement est sans raccord -->
     <div class="strip">
-      <img src="assets/idle-rpg-background-loop.jpg" alt="Fond d'arène idle RPG">
-      <img src="assets/idle-rpg-background-loop.jpg" alt="">
+      <img src="assets/idle-rpg-background-dark-loop.jpg" alt="Fond d'arène dark fantasy">
+      <img src="assets/idle-rpg-background-dark-loop.jpg" alt="">
     </div>
 
     <div class="hud" id="hud">⚔️ STAGE 1 — COMBAT AUTO ⚔️</div>
@@ -87,19 +87,19 @@
 
     <!-- Héros : remplace l'emoji par ton sprite -->
     <div class="char hero" id="hero">
-      <span class="sprite">🥷</span>
+      <span class="sprite">🤺</span>
       <div class="hpbar"><div class="fill" id="heroHp"></div></div>
       <div class="name">Héros <span id="heroHpTxt"></span></div>
     </div>
 
     <!-- Monstre : remplace l'emoji par ton sprite -->
     <div class="char monster" id="monster">
-      <span class="sprite" id="monsterSprite">👾</span>
+      <span class="sprite" id="monsterSprite">💀</span>
       <div class="hpbar"><div class="fill" id="monsterHp"></div></div>
       <div class="name" id="monsterName">Monstre</div>
     </div>
 
-    <div class="hint">👉 Dans ton jeu : remplace 🥷 et 👾 par tes sprites, leurs pieds touchent le sol de l'arène</div>
+    <div class="hint">👉 Dans ton jeu : remplace 🤺 et 💀 par tes sprites, leurs pieds touchent le sol de l'arène</div>
   </div>
 
 <script>
@@ -107,8 +107,8 @@
   const hero = document.getElementById('hero'), monster = document.getElementById('monster');
   const hud = document.getElementById('hud');
   const monsters = [
-    ['👾', 'Envahisseur'], ['🍄‍🟫', 'Champignon fou'], ['🐌', 'Escargot géant'],
-    ['🐛', 'Chenille vorace'], ['🕷️', 'Araignée'], ['👹', 'Ogre']
+    ['💀', 'Squelette'], ['🐉', 'Dragonnet'], ['👹', 'Ogre'],
+    ['🕷️', 'Araignée géante'], ['🐺', 'Loup sauvage'], ['🧌', 'Troll']
   ];
 
   let stage = 1, heroMax = 100, heroHp = 100, monMax = 60, monHp = 60, paused = false, timer = null;
@@ -155,8 +155,8 @@
       heroHp -= mdmg; animate(monster, 'lunge'); animate(hero, 'hit'); spawnDamage(hero, mdmg, false); render();
       if (heroHp <= 0) { // le héros repart au stage 1 avec pleine vie, comme dans les idle RPG
         stage = 1; heroMax = 100; heroHp = 100; monMax = 78; monHp = 78;
-        document.getElementById('monsterName').textContent = 'Envahisseur niv.1';
-        document.getElementById('monsterSprite').textContent = '👾';
+        document.getElementById('monsterName').textContent = 'Squelette niv.1';
+        document.getElementById('monsterSprite').textContent = '💀';
         monster.classList.remove('dead'); render();
       }
     }, 450);
