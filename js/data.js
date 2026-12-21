@@ -6,10 +6,10 @@
 
 /** Types d'ennemis de base (stats au niveau 1, avant scaling). */
 const ENEMIES = {
-  slime:    { name: "Slime",    img: "assets/images/enemy-slime.png",    hp: 30,  atk: 4,  xp: 12, gold: 8 },
-  goblin:   { name: "Goblin",   img: "assets/images/enemy-goblin.png",   hp: 45,  atk: 7,  xp: 18, gold: 14 },
-  skeleton: { name: "Squelette",img: "assets/images/enemy-skeleton.png", hp: 65,  atk: 11, xp: 26, gold: 22 },
-  dragon:   { name: "Dragon",   img: "assets/images/enemy-dragon.png",   hp: 140, atk: 18, xp: 55, gold: 60 },
+  slime:    { name: "Slime",    img: "assets/images/enemy-slime-v2.png",    hp: 30,  atk: 4,  xp: 12, gold: 8 },
+  goblin:   { name: "Goblin",   img: "assets/images/enemy-goblin-v2.png",   hp: 45,  atk: 7,  xp: 18, gold: 14 },
+  skeleton: { name: "Squelette",img: "assets/images/enemy-skeleton-v2.png", hp: 65,  atk: 11, xp: 26, gold: 22 },
+  dragon:   { name: "Dragon",   img: "assets/images/enemy-dragon-v2.png",   hp: 140, atk: 18, xp: 55, gold: 60 },
 };
 
 /** Zones : chaque zone couvre une plage de niveaux d'ennemi. */
@@ -59,8 +59,8 @@ const HEAL_COST = 20;
 
 /** Constantes de progression. */
 const BALANCE = {
-  hpGrowth: 1.32,      // multiplicateur PV ennemi par niveau
-  atkGrowth: 1.22,     // multiplicateur ATK ennemi par niveau
+  hpGrowth: 1.2,       // multiplicateur PV ennemi par niveau
+  atkGrowth: 1.1,      // multiplicateur ATK ennemi par niveau
   xpGrowth: 1.28,      // multiplicateur XP ennemi par niveau
   goldGrowth: 1.25,    // multiplicateur or ennemi par niveau
   bossEvery: 10,       // un boss tous les N niveaux

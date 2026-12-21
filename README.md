@@ -31,11 +31,11 @@ jeux-coriger/
 ├── README.md             # Ce fichier
 ├── assets/
 │   └── images/           # Assets du jeu
-│       ├── hero.png
-│       ├── enemy-slime.png
-│       ├── enemy-goblin.png
-│       ├── enemy-skeleton.png
-│       └── enemy-dragon.png
+│       ├── hero-v2.png
+│       ├── enemy-slime-v2.png
+│       ├── enemy-goblin-v2.png
+│       ├── enemy-skeleton-v2.png
+│       └── enemy-dragon-v2.png
 ├── css/
 │   └── style.css         # Tous les styles
 └── js/
