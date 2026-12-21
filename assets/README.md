@@ -31,6 +31,40 @@ Conservée dans les fichiers `idle-rpg-background.*` et
 `idle-rpg-background-loop.*` (mêmes formats/tailles), au cas où.
 Pour cette version-là, le sol est à ~84 % de la hauteur (`bottom: 16%`).
 
+## ⭐ Personnages style animé (heroes/ et enemies/)
+
+Sprites **2D style animé japonais** (cel shading, couleurs vives), fond vert
+détouré en **transparence** : des PNG prêts à coller dans le jeu, normalisés
+à 1000 px de hauteur, toujours en PNG (le transparent ne marche pas en JPG).
+
+### Équipe de 4 héros — `heroes/` (ils regardent à droite)
+
+| Fichier | Personnage |
+|---|---|
+| `hero1-knight.png` | 🛡️ Chevalier — épée + bouclier lion, cape rouge |
+| `hero2-mage.png` | 🔮 Mage — robe bleu/violet, bâton à cristal bleu |
+| `hero3-archer.png` | 🏹 Archère elfe — arc prêt à tirer vers la droite |
+| `hero4-healer.png` | ✨ Prêtresse — robe blanche/dorée, bâton soleil (soigne l'équipe) |
+
+### Ennemis — `enemies/` (ils regardent à gauche)
+
+| Fichier | Personnage |
+|---|---|
+| `enemy1-skeleton.png` | Squelette maudit — épée rouillée + bouclier crâne |
+| `enemy2-orc.png` | Orc brute — peau grise, énorme hache double |
+| `enemy3-wyvern.png` | Dragon rouge — ailes déployées, souffle de feu à gauche |
+| `enemy4-demon.png` | Démon cornu — boss, griffes géantes, ailes de chauve-souris |
+
+### Utilisation
+
+Place les sprites les pieds sur le sol de l'arène (comme le fond : à ~87 %
+de la hauteur du fond dark fantasy). Les héros à gauche de l'écran, face aux
+ennemis à droite. La démo `../demo.html` montre l'équipe qui attaque en
+boucle (animation : ils sautent/attaquent à tour de rôle, la prêtresse soigne).
+
+Astuce : `team-preview.jpg` et `enemies-preview.jpg` sont des planches contact
+pour voir tous les sprites d'un coup, pas à utiliser en jeu.
+
 ## Défilement infini (web)
 
 La version `-loop` est faite pour défiler sans raccord visible : on répète

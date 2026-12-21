@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Idle RPG dark fantasy — Arène de combat auto infini</title>
+<title>Idle RPG animé — Équipe de 4 héros vs ennemis</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, Arial, sans-serif; }
   body { background: #160a10; overflow: hidden; height: 100vh; }
@@ -16,150 +16,246 @@
   }
   .strip img { height: 100%; width: auto; display: block; }
   @keyframes slide { to { transform: translateX(-50%); } }
-  .scene.paused .strip, .scene.paused .char { animation-play-state: paused; }
+  .scene.paused .strip, .scene.paused .sprite { animation-play-state: paused; }
 
   /* ===== HUD ===== */
   .hud {
     position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-    background: rgba(20, 15, 5, .65); color: #ffe9a8; padding: 8px 22px;
+    background: rgba(20, 8, 12, .7); color: #ffe9a8; padding: 8px 22px;
     border-radius: 999px; border: 2px solid #ffd257; font-weight: 800;
     font-size: clamp(15px, 2.5vw, 24px); letter-spacing: 1px; z-index: 10; white-space: nowrap;
   }
   .btn-pause {
     position: absolute; top: 14px; right: 14px; z-index: 10; cursor: pointer;
-    background: rgba(20, 15, 5, .65); color: #fff; border: 2px solid #ffd257;
+    background: rgba(20, 8, 12, .7); color: #fff; border: 2px solid #ffd257;
     border-radius: 999px; padding: 8px 16px; font-weight: 700;
   }
 
-  /* ===== PERSONNAGES (à remplacer par tes sprites) ===== */
-  .char {
-    position: absolute; bottom: 12.5%; /* sol de l'arène dark fantasy */ z-index: 5; text-align: center;
-    animation: bob 1.2s ease-in-out infinite;
+  /* ===== ÉQUIPE DE 4 HÉROS (sprites transparents, animés) ===== */
+  .team {
+    position: absolute; left: 2.5%; bottom: 10.5%; z-index: 5;
+    display: flex; align-items: flex-end; gap: clamp(2px, 1.2vw, 16px);
   }
-  .char .sprite { font-size: clamp(56px, 11vw, 120px); line-height: 1; filter: drop-shadow(0 8px 6px rgba(0,0,0,.45)); display: inline-block; }
-  .char.hero { left: 14%; }
-  .char.monster { right: 14%; }
-  .char.monster .sprite { transform: scaleX(-1); }
-  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+  .hero-unit { text-align: center; transition: transform .16s ease-in; }
+  .hero-unit .sprite {
+    height: clamp(105px, 24vh, 200px); width: auto; max-width: 20vw; object-fit: contain;
+    filter: drop-shadow(0 8px 6px rgba(0,0,0,.5));
+    animation: bob 1.3s ease-in-out infinite;
+  }
+  .hero-unit:nth-child(2) .sprite { animation-delay: .25s; }
+  .hero-unit:nth-child(3) .sprite { animation-delay: .5s; }
+  .hero-unit:nth-child(4) .sprite { animation-delay: .75s; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .hero-unit.lunge { transform: translateX(26px); }
+  .hero-unit.hit .sprite { animation: hitShake .3s; }
+  .hero-unit.dead .sprite { animation: none; filter: grayscale(1) brightness(.6); opacity: .35; transform: rotate(-9deg) translateY(8px); }
+  @keyframes hitShake { 30% { transform: translateX(-7px) rotate(-3deg); filter: brightness(2.2) drop-shadow(0 8px 6px rgba(0,0,0,.5)); } }
 
   .hpbar {
-    width: clamp(90px, 16vw, 170px); height: 14px; margin: 6px auto 0;
-    background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.85); border-radius: 999px; overflow: hidden;
+    width: 86%; height: 11px; margin: 4px auto 0;
+    background: rgba(0,0,0,.6); border: 2px solid rgba(255,255,255,.85); border-radius: 999px; overflow: hidden;
   }
-  .hpbar .fill { height: 100%; width: 100%; transition: width .25s; }
-  .hero .fill { background: linear-gradient(#7ee787, #2ea043); }
-  .monster .fill { background: linear-gradient(#ff9a9e, #d92b2b); }
-  .name { color: #fff; font-weight: 800; text-shadow: 0 2px 3px #000; font-size: clamp(12px, 2vw, 17px); margin-top: 4px; }
+  .hpbar .fill { height: 100%; width: 100%; transition: width .25s; background: linear-gradient(#7ee787, #2ea043); }
+  .name { color: #fff; font-weight: 800; text-shadow: 0 2px 3px #000; font-size: clamp(10px, 1.5vw, 14px); margin-top: 3px; white-space: nowrap; }
 
-  .char.lunge .sprite { animation: lunge .28s ease-in-out; }
-  @keyframes lunge { 40% { transform: translateX(38px) scale(1.08) rotate(4deg); } }
-  .char.monster.lunge .sprite { animation: lungeM .28s ease-in-out; }
-  @keyframes lungeM { 40% { transform: scaleX(-1) translateX(38px) scale(1.08) rotate(-4deg); } }
-  .char.hit .sprite { animation: hit .28s; }
-  @keyframes hit { 30% { filter: brightness(2.2) sepia(1) hue-rotate(-50deg); transform: translateX(-6px); } }
-  .char.dead .sprite { animation: die .5s forwards; }
+  /* ===== ENNEMI (change à chaque stage) ===== */
+  .enemy-unit { position: absolute; right: 4%; bottom: 10.5%; z-index: 5; text-align: center; transition: transform .16s ease-in; }
+  .enemy-unit .sprite {
+    height: clamp(130px, 30vh, 250px); width: auto; max-width: 33vw; object-fit: contain;
+    filter: drop-shadow(0 8px 6px rgba(0,0,0,.55));
+    animation: bob 1.5s ease-in-out infinite;
+  }
+  .enemy-unit.lunge { transform: translateX(-30px); }
+  .enemy-unit.hit .sprite { animation: hitShakeE .3s; }
+  @keyframes hitShakeE { 30% { transform: translateX(8px) rotate(3deg); filter: brightness(2.4) drop-shadow(0 8px 6px rgba(0,0,0,.5)); } }
+  .enemy-unit.dead .sprite { animation: die .5s forwards; }
   @keyframes die { to { transform: scale(.1) rotate(35deg); opacity: 0; } }
+  .enemy-unit .hpbar { height: 15px; width: 90%; }
+  .enemy-unit .fill { background: linear-gradient(#ff9a9e, #d92b2b); }
+  .enemy-unit .name { font-size: clamp(13px, 2vw, 18px); }
 
   .dmg {
-    position: absolute; z-index: 6; font-weight: 900; font-size: clamp(18px, 3vw, 30px);
+    position: absolute; z-index: 6; font-weight: 900; font-size: clamp(17px, 2.6vw, 28px);
     color: #ffe45e; text-shadow: 0 2px 0 #a33, 0 3px 6px rgba(0,0,0,.6);
-    animation: floatUp .85s ease-out forwards; pointer-events: none;
+    animation: floatUp .85s ease-out forwards; pointer-events: none; white-space: nowrap;
   }
+  .dmg.heal { color: #7dff8a; text-shadow: 0 2px 0 #14632a, 0 3px 6px rgba(0,0,0,.6); }
   @keyframes floatUp { to { transform: translateY(-70px); opacity: 0; } }
 
   .hint {
     position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 10;
-    color: #fff; background: rgba(0,0,0,.45); padding: 6px 14px; border-radius: 999px;
+    color: #fff; background: rgba(0,0,0,.5); padding: 6px 14px; border-radius: 999px;
     font-size: 13px; white-space: nowrap;
   }
+  @media (max-width: 700px) { .hint { display: none; } }
 </style>
 </head>
 <body>
   <div class="scene" id="scene">
-    <!-- Fond en boucle infinie : la même image est répétée, le défilement est sans raccord -->
+    <!-- Fond en boucle infinie -->
     <div class="strip">
       <img src="assets/idle-rpg-background-dark-loop.jpg" alt="Fond d'arène dark fantasy">
       <img src="assets/idle-rpg-background-dark-loop.jpg" alt="">
     </div>
 
-    <div class="hud" id="hud">⚔️ STAGE 1 — COMBAT AUTO ⚔️</div>
+    <div class="hud" id="hud">⚔️ STAGE 1 ⚔️</div>
     <button class="btn-pause" id="btnPause">⏸ Pause</button>
 
-    <!-- Héros : remplace l'emoji par ton sprite -->
-    <div class="char hero" id="hero">
-      <span class="sprite">🤺</span>
-      <div class="hpbar"><div class="fill" id="heroHp"></div></div>
-      <div class="name">Héros <span id="heroHpTxt"></span></div>
+    <!-- ÉQUIPE DE 4 HÉROS : sprites transparents dans assets/heroes/ -->
+    <div class="team" id="team">
+      <div class="hero-unit" id="hero0">
+        <img class="sprite" src="assets/heroes/hero1-knight.png" alt="Chevalier">
+        <div class="hpbar"><div class="fill"></div></div>
+        <div class="name">🛡️ Chevalier</div>
+      </div>
+      <div class="hero-unit" id="hero1">
+        <img class="sprite" src="assets/heroes/hero2-mage.png" alt="Mage">
+        <div class="hpbar"><div class="fill"></div></div>
+        <div class="name">🔮 Mage</div>
+      </div>
+      <div class="hero-unit" id="hero2">
+        <img class="sprite" src="assets/heroes/hero3-archer.png" alt="Archère">
+        <div class="hpbar"><div class="fill"></div></div>
+        <div class="name">🏹 Archère</div>
+      </div>
+      <div class="hero-unit" id="hero3">
+        <img class="sprite" src="assets/heroes/hero4-healer.png" alt="Prêtresse">
+        <div class="hpbar"><div class="fill"></div></div>
+        <div class="name">✨ Prêtresse</div>
+      </div>
     </div>
 
-    <!-- Monstre : remplace l'emoji par ton sprite -->
-    <div class="char monster" id="monster">
-      <span class="sprite" id="monsterSprite">💀</span>
-      <div class="hpbar"><div class="fill" id="monsterHp"></div></div>
-      <div class="name" id="monsterName">Monstre</div>
+    <!-- ENNEMI : sprites dans assets/enemies/ (ils tournent à chaque stage) -->
+    <div class="enemy-unit" id="enemyUnit">
+      <img class="sprite" id="enemySprite" src="assets/enemies/enemy1-skeleton.png" alt="Ennemi">
+      <div class="hpbar"><div class="fill" id="enemyHp"></div></div>
+      <div class="name" id="enemyName">Squelette maudit</div>
     </div>
 
-    <div class="hint">👉 Dans ton jeu : remplace 🤺 et 💀 par tes sprites, leurs pieds touchent le sol de l'arène</div>
+    <div class="hint">👉 L'équipe attaque en boucle : la prêtresse soigne, les autres frappent. Un héros à 0 PV tombe au combat !</div>
   </div>
 
 <script>
   const scene = document.getElementById('scene');
-  const hero = document.getElementById('hero'), monster = document.getElementById('monster');
   const hud = document.getElementById('hud');
-  const monsters = [
-    ['💀', 'Squelette'], ['🐉', 'Dragonnet'], ['👹', 'Ogre'],
-    ['🕷️', 'Araignée géante'], ['🐺', 'Loup sauvage'], ['🧌', 'Troll']
+  const enemyUnit = document.getElementById('enemyUnit');
+  const enemySprite = document.getElementById('enemySprite');
+
+  const ENEMIES = [
+    { src: 'assets/enemies/enemy1-skeleton.png', name: 'Squelette maudit' },
+    { src: 'assets/enemies/enemy2-orc.png',      name: 'Orc brute' },
+    { src: 'assets/enemies/enemy3-wyvern.png',   name: 'Dragon rouge' },
+    { src: 'assets/enemies/enemy4-demon.png',    name: 'Démon cornu' }
+  ];
+  ENEMIES.forEach(e => { const i = new Image(); i.src = e.src; }); // préchargement
+
+  // dmg = [min, max] ; heal = soin min-max (uniquement la prêtresse)
+  const heroes = [
+    { el: document.getElementById('hero0'), fill: document.querySelector('#hero0 .fill'), hp: 120, max: 120, dmg: [14, 22] },
+    { el: document.getElementById('hero1'), fill: document.querySelector('#hero1 .fill'), hp: 90,  max: 90,  dmg: [20, 32], critChance: .3 },
+    { el: document.getElementById('hero2'), fill: document.querySelector('#hero2 .fill'), hp: 100, max: 100, dmg: [16, 26], critChance: .25 },
+    { el: document.getElementById('hero3'), fill: document.querySelector('#hero3 .fill'), hp: 95,  max: 95,  dmg: [8, 14],  heal: [14, 24] }
   ];
 
-  let stage = 1, heroMax = 100, heroHp = 100, monMax = 60, monHp = 60, paused = false, timer = null;
+  let stage = 1, enemyIdx = 0, enemyMax = 260, enemyHp = 260;
+  let paused = false, turn = 0, enemyTurns = 0;
 
-  function render() {
-    document.getElementById('heroHp').style.width = Math.max(0, heroHp / heroMax * 100) + '%';
-    document.getElementById('heroHpTxt').textContent = Math.max(0, Math.ceil(heroHp)) + '/' + heroMax;
-    document.getElementById('monsterHp').style.width = Math.max(0, monHp / monMax * 100) + '%';
-    hud.textContent = '⚔️ STAGE ' + stage + ' — COMBAT AUTO ⚔️';
+  function renderHeroes() {
+    heroes.forEach(h => {
+      h.fill.style.width = Math.max(0, h.hp / h.max * 100) + '%';
+      h.el.classList.toggle('dead', h.hp <= 0);
+    });
   }
-  function spawnDamage(targetEl, val, crit) {
+  function renderEnemy() {
+    document.getElementById('enemyHp').style.width = Math.max(0, enemyHp / enemyMax * 100) + '%';
+    document.getElementById('enemyName').textContent = ENEMIES[enemyIdx].name + ' niv.' + stage;
+    hud.textContent = '⚔️ STAGE ' + stage + ' — ' + ENEMIES[enemyIdx].name + ' ⚔️';
+  }
+  function render() { renderHeroes(); renderEnemy(); }
+
+  function spawnText(targetEl, txt, cls) {
     const d = document.createElement('div');
-    d.className = 'dmg'; d.textContent = '-' + val + (crit ? ' 💥' : '');
+    d.className = 'dmg' + (cls ? ' ' + cls : ''); d.textContent = txt;
     const r = targetEl.getBoundingClientRect();
-    d.style.left = (r.left + r.width / 2 - 20 + Math.random() * 30) + 'px';
-    d.style.top = (r.top + 5) + 'px';
+    d.style.left = (r.left + r.width / 2 - 20 + Math.random() * 36) + 'px';
+    d.style.top = (r.top + 4) + 'px';
     document.body.appendChild(d);
     setTimeout(() => d.remove(), 860);
   }
-  function animate(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 320); }
+  function animate(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms || 300); }
+  const rand = ([a, b]) => Math.round(a + Math.random() * (b - a));
 
-  function nextMonster() {
-    stage++;
-    monMax = heroMax = 60 + stage * 18; monHp = monMax;
-    heroHp = Math.min(heroMax, heroHp + heroMax * 0.45); // soin entre les combats
-    const [emoji, name] = monsters[(stage - 1) % monsters.length];
-    document.getElementById('monsterSprite').textContent = emoji;
-    document.getElementById('monsterName').textContent = name + ' niv.' + stage;
-    monster.classList.remove('dead');
+  function nextEnemy() {
+    stage++; enemyIdx = (stage - 1) % ENEMIES.length;
+    enemyMax = 240 + stage * 45; enemyHp = enemyMax;
+    enemySprite.src = ENEMIES[enemyIdx].src;
+    enemyUnit.classList.remove('dead');
+    heroes.forEach(h => { if (h.hp > 0) h.hp = Math.min(h.max, h.hp + h.max * 0.25); }); // répit entre stages
+    render();
+  }
+  function resetGame() {
+    stage = 1; enemyIdx = 0; enemyMax = 260; enemyHp = 260; turn = 0;
+    enemySprite.src = ENEMIES[0].src;
+    enemyUnit.classList.remove('dead');
+    heroes.forEach(h => h.hp = h.max);
     render();
   }
 
-  function fight() {
-    if (paused) return;
-    // tour du héros (dégâts critiques 20% du temps)
-    const crit = Math.random() < 0.2;
-    const dmg = Math.round((10 + stage * 2 + Math.random() * 12) * (crit ? 1.8 : 1));
-    monHp -= dmg; animate(hero, 'lunge'); animate(monster, 'hit'); spawnDamage(monster, dmg, crit); render();
-    if (monHp <= 0) { monHp = 0; render(); animate(monster, 'dead'); setTimeout(() => { if (!paused) nextMonster(); }, 550); return; }
-    // tour du monstre
-    setTimeout(() => {
-      if (paused || monHp <= 0) return;
-      const mdmg = Math.round(6 + stage * 1.5 + Math.random() * 9);
-      heroHp -= mdmg; animate(monster, 'lunge'); animate(hero, 'hit'); spawnDamage(hero, mdmg, false); render();
-      if (heroHp <= 0) { // le héros repart au stage 1 avec pleine vie, comme dans les idle RPG
-        stage = 1; heroMax = 100; heroHp = 100; monMax = 78; monHp = 78;
-        document.getElementById('monsterName').textContent = 'Squelette niv.1';
-        document.getElementById('monsterSprite').textContent = '💀';
-        monster.classList.remove('dead'); render();
+  function heroAttack() {
+    if (paused || enemyHp <= 0) return;
+    // prochain héros vivant dans l'ordre de l'équipe
+    for (let k = 0; k < 4; k++) {
+      const i = (turn + k) % 4;
+      if (heroes[i].hp > 0) { turn = (i + 1) % 4; doHeroAttack(i); return; }
+    }
+  }
+  function doHeroAttack(i) {
+    const h = heroes[i];
+    let dmg = rand(h.dmg);
+    const crit = Math.random() < (h.critChance || .15);
+    if (crit) dmg = Math.round(dmg * 1.7);
+    enemyHp = Math.max(0, enemyHp - dmg);
+    animate(h.el, 'lunge', 260); animate(enemyUnit, 'hit', 300);
+    spawnText(enemySprite, '-' + dmg + (crit ? ' 💥' : ''));
+    render();
+
+    // soin de la prêtresse : elle soigne le héros le plus blessé
+    if (h.heal && enemyHp > 0) {
+      const alive = heroes.filter(x => x.hp > 0);
+      const target = alive.reduce((a, b) => (a.hp / a.max < b.hp / b.max ? a : b));
+      const missing = target.max - target.hp;
+      if (missing > 3) {
+        const amount = Math.min(rand(h.heal), missing);
+        target.hp += amount;
+        spawnText(target.el.querySelector('.sprite'), '+' + amount, 'heal');
+        render();
       }
-    }, 450);
+    }
+
+    if (enemyHp <= 0) {
+      animate(enemyUnit, 'dead', 520);
+      setTimeout(() => { if (!paused) nextEnemy(); }, 560);
+      return;
+    }
+    // l'ennemi riposte après 2 attaques de l'équipe
+    enemyTurns++;
+    if (enemyTurns >= 2) {
+      enemyTurns = 0;
+      setTimeout(enemyAttack, 420);
+    }
+  }
+  function enemyAttack() {
+    if (paused || enemyHp <= 0) return;
+    const aliveIdx = heroes.map((h, i) => h.hp > 0 ? i : -1).filter(i => i >= 0);
+    if (!aliveIdx.length) return;
+    const i = aliveIdx[Math.floor(Math.random() * aliveIdx.length)];
+    const h = heroes[i];
+    const dmg = rand([10 + stage * 2, 20 + stage * 3]);
+    h.hp = Math.max(0, h.hp - dmg);
+    animate(enemyUnit, 'lunge', 260); animate(h.el, 'hit', 300);
+    spawnText(h.el.querySelector('.sprite'), '-' + dmg);
+    render();
+    if (heroes.every(x => x.hp <= 0)) setTimeout(() => { if (!paused) resetGame(); }, 700);
   }
 
   document.getElementById('btnPause').onclick = (e) => {
@@ -168,8 +264,8 @@
     e.target.textContent = paused ? '▶ Reprendre' : '⏸ Pause';
   };
 
-  nextMonster(); stage = 1; monMax = 78; monHp = 78; render();
-  timer = setInterval(fight, 1100);
+  render();
+  setInterval(heroAttack, 950);
 </script>
 </body>
 </html>
