@@ -112,6 +112,11 @@ qualité** particules on/off, **tutoriel contextuel** en bas d'écran.
 sans s'arrêter (il suffit de créer un fichier `STOP` pour l'arrêter) :
 il vérifie le jeu, écrit la prochaine tâche dans `NEXT-TASK.md` et tient
 le journal `AUTO-LOG.md` — l'agent reprend la liste à chaque session.
+**v7** : **vrais fonds de zones générés** (Nuit Étoilée, Donjon de Lave,
+Désert d'Aube, Plaines de Neige — fichiers `zone-night.*`, `zone-lava.*`,
+`zone-desert.*`, `zone-snow.*` et leurs versions `-loop` pour le défilement
+infini, bascule tous les 10 stages avec fondu) et **mini-carte** des
+15 prochains stages sous le panneau de stage.
 
 Astuce : `team-preview.jpg` et `enemies-preview.jpg` sont des planches contact
 pour voir tous les sprites d'un coup, pas à utiliser en jeu.

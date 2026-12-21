@@ -1,7 +1,7 @@
 # ▶️ Prochaine tache (generee par scripts/auto-continue.py)
 
-- Mis a jour : 2026-12-21 21:56:24
-- Tache : **Vrais fonds de zones générés** : remplacer les filtres de zone
+- Mis a jour : 2026-12-21 21:58:24
+- Tache : **Poses de mort / blessure** dessinées pour les 8 persos
 
 ## Instructions pour l'agent (session suivante)
 
@@ -13,5 +13,5 @@
 
 ## Etat verifie automatiquement
 
-- demo.html 74 Ko — JS OK
-- 29 fichiers, 20 sprites PNG dans assets/
+- demo.html 76 Ko — JS OK
+- 46 fichiers, 28 sprites PNG dans assets/

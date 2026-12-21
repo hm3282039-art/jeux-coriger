@@ -52,24 +52,24 @@ version dans la démo (`vX.Y — amélioration continue`), tester, committer.
 - [x] **v6 — Script d'amélioration continue** 🤖 `scripts/auto-continue.py` :
       boucle qui tourne tant que STOP n'est pas créé, vérifie le jeu,
       écrit NEXT-TASK.md (prochaine tâche) et AUTO-LOG.md (journal)
+- [x] **v7 — Vrais fonds de zones générés** 🗺️ : 4 décors peints dédiés
+      (Nuit Étoilée 🌌, Donjon de Lave 🌋, Désert d'Aube 🏜️,
+      Plaines de Neige ❄️) en boucle infinie, fondu entre zones
+- [x] **v7 — Mini-carte de progression** : fenêtre de 15 stages sous le
+      stage actuel (★ = boss final, bord bleu = nouvelle zone)
 
 ## 🔜 À faire (prochaines salves, par priorité)
 
-1. [ ] **Vrais fonds de zones générés** : remplacer les filtres de zone
-   par 4 nouveaux décors peints (nuit, donjon de lave, désert, neige),
-   version boucle infinie pour chacun, bascule tous les 10 stages
-2. [ ] **Poses de mort / blessure** dessinées pour les 8 persos
+1. [ ] **Poses de mort / blessure** dessinées pour les 8 persos
    (chute + âme), en plus de la pose d'attaque
-3. [ ] **Nouveaux ennemis par zone** : 1 ennemi thématique par zone
+2. [ ] **Nouveaux ennemis par zone** : 1 ennemi thématique par zone
    (squelette de glace en neige, imp de lave en donjon…)
-4. [ ] **Compagnon** : un petit pet qui flotte près de l'équipe,
+3. [ ] **Compagnon** : un petit pet qui flotte près de l'équipe,
    mord l'ennemi de temps en temps, améliorable
-5. [ ] **Mini-carte de progression** : frise des stages 1→N avec boss
-   marqués, cliquable pour revoir les zones
-6. [ ] **Équilibrage infini** : vérifier la courbe stage 20/50/100
-   (PV, dégâts, coûts) pour que les stages restent battables à l'infini
-7. [ ] **Sets d'équipement** : bonus de set quand les 4 héros ont le
+4. [ ] **Sets d'équipement** : bonus de set quand les 4 héros ont le
    même niveau d'équipement (pack équipe +20%)
+5. [ ] **Équilibrage infini** : vérifier la courbe stage 20/50/100
+   (PV, dégâts, coûts) pour que les stages restent battables à l'infini
 
 ## 📌 Règles de chaque salve
 

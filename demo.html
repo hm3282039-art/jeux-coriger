@@ -85,11 +85,16 @@
   .version-txt { color: rgba(255,233,168,.75); font-size: 11px; font-weight: 700; text-shadow: 0 2px 4px #000; pointer-events: none; text-align: right; }
   .zone-txt { font-size: 11px; color: #ffd9a0; font-weight: 800; margin-top: 4px; letter-spacing: .5px; }
   .strip img { transition: filter 1.2s ease; }
-  .zone-0 .strip img { filter: none; }
-  .zone-1 .strip img { filter: brightness(.72) hue-rotate(38deg) saturate(1.25); }
-  .zone-2 .strip img { filter: brightness(.82) hue-rotate(-32deg) saturate(1.65) contrast(1.08); }
-  .zone-3 .strip img { filter: sepia(.5) hue-rotate(-8deg) brightness(1.06) saturate(1.1); }
-  .zone-4 .strip img { filter: brightness(1.28) saturate(.5) hue-rotate(14deg); }
+  .zone-0 .strip img, .zone-1 .strip img, .zone-2 .strip img, .zone-3 .strip img, .zone-4 .strip img { filter: none; }
+  #minimap { position: absolute; top: 128px; left: 50%; transform: translateX(-50%); z-index: 29; padding: 7px 14px 5px; pointer-events: none; }
+  #mmNodes { display: flex; gap: 2px; align-items: flex-start; }
+  .mm-node { display: flex; flex-direction: column; align-items: center; width: 26px; }
+  .mm-dot { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #c9a227; background: #241430; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #ffd257; line-height: 1; }
+  .mm-node.current .mm-dot { background: #ffd257; box-shadow: 0 0 12px #ffd257; transform: scale(1.35); }
+  .mm-node.mega .mm-dot { border-color: #ff5252; background: #4a1020; }
+  .mm-node.newzone .mm-dot { border-color: #7ddcff; }
+  .mm-num { font-size: 9px; font-weight: 800; color: #ffe9a8; margin-top: 2px; }
+  @media (max-width: 760px) { #minimap { display: none; } }
   .hero-shop-row { margin-top: 8px; }
   .upgrade-card.mini { min-width: 74px; padding: 5px 8px; }
   .upgrade-card.mini .up-icon { font-size: 17px; }
@@ -217,7 +222,7 @@
 <div class="scene" id="scene">
   <!-- couche qui tremble lors des impacts -->
   <div id="arenaLayer" style="position:absolute;inset:0;">
-    <div class="strip">
+    <div class="strip" id="bgStrip">
       <img src="assets/idle-rpg-background-dark-loop.jpg" alt="Fond d'arène dark fantasy">
       <img src="assets/idle-rpg-background-dark-loop.jpg" alt="">
     </div>
@@ -280,7 +285,7 @@
         <button class="ui-btn" id="btnAch" title="Succès">🏆</button>
         <button class="ui-btn" id="btnQuality" title="Particules on/off">✨ Particules</button>
       </div>
-      <div class="version-txt">🚀 v6.0 — amélioration continue</div>
+      <div class="version-txt">🚀 v7.0 — amélioration continue</div>
     </div>
   </div>
 
@@ -288,6 +293,7 @@
   <div id="banner"><div class="t" id="bannerT"></div><div class="s" id="bannerS"></div></div>
   <div class="panel" id="achPanel"><h3>🏆 SUCCÈS</h3><div id="achList"></div></div>
   <div class="panel" id="tutHint">👉 Bienvenue dans l'arène !</div>
+  <div class="panel" id="minimap"><div id="mmNodes"></div></div>
 
   <div class="bottombar">
     <div class="panel xp-panel">
@@ -355,7 +361,7 @@ let stage = 1, inStage = 1, spawnCounter = 0, enemyIdx = 0, enemyMax = 203, enem
 let isBoss = false, isGolden = false, isMegaBoss = false, enemyDmgMul = 1;
 let questIdx = 0, megaKills = 0, chestKills = 0, chestReady = false, offlineReward = 0, offlineMinutes = 0;
 let heroLvl = [0, 0, 0, 0], prestigePts = 0, lastZone = -1, srcMulNow = 1;
-let achDone = [], chestOpened = 0, particlesOn = true;
+let achDone = [], chestOpened = 0, particlesOn = true, lastMmStage = -1;
 let gold = 0, kills = 0, xp = 0, level = 1, combo = 0;
 let swordLvl = 0, shieldLvl = 0, amuletLvl = 0, dmgMul = 1;
 let paused = false, speed = 1, busy = false;
@@ -421,11 +427,15 @@ function render() {
   if (zi !== lastZone) {
     scene.classList.remove('zone-0', 'zone-1', 'zone-2', 'zone-3', 'zone-4');
     scene.classList.add('zone-' + zi);
+    document.querySelectorAll('#bgStrip img').forEach(im => { im.src = ZONES[zi].img; });
+    const stripEl = document.getElementById('bgStrip');
+    if (stripEl) stripEl.animate([{ opacity: 1 }, { opacity: .15, offset: .4 }, { opacity: 1 }], { duration: dur(700), easing: 'ease-in-out' });
     if (lastZone !== -1) { const zname = ZONES[zi].name; setTimeout(() => showBanner('🗺️ NOUVELLE ZONE', zname), 1800); sfxPortal(); }
     lastZone = zi;
   }
   const zStart = Math.floor((stage - 1) / 50) * 50 + zi * 10 + 1;
   $('zoneTxt').textContent = '🗺️ ' + ZONES[zi].name + ' • stages ' + zStart + '-' + (zStart + 9);
+  renderMinimap();
   updateShopUI();
   saveGame();
   $('lvlTxt').textContent = '⭐ NIVEAU ' + level;
@@ -1234,12 +1244,13 @@ function checkQuests() {
 
 /* ---------- zones (changent tous les 10 stages) ---------- */
 const ZONES = [
-  { name: '🌅 Ruines du Crépuscule' },
-  { name: '🌌 Nuit Étoilée' },
-  { name: '🌋 Donjon de Lave' },
-  { name: "🏜️ Désert d'Aube" },
-  { name: '❄️ Plaines de Neige' }
+  { name: '🌅 Ruines du Crépuscule', img: 'assets/idle-rpg-background-dark-loop.jpg' },
+  { name: '🌌 Nuit Étoilée', img: 'assets/zone-night-loop.jpg' },
+  { name: '🌋 Donjon de Lave', img: 'assets/zone-lava-loop.jpg' },
+  { name: "🏜️ Désert d'Aube", img: 'assets/zone-desert-loop.jpg' },
+  { name: '❄️ Plaines de Neige', img: 'assets/zone-snow-loop.jpg' }
 ];
+ZONES.forEach(z => { const i = new Image(); i.src = z.img; }); // préchargement des fonds de zone
 
 /* ---------- musique d'ambiance (WebAudio, off par defaut) ---------- */
 let musicOn = false, musicTimer = null, musicStep = 0;
@@ -1303,6 +1314,20 @@ $('btnQuality').onclick = e => {
   scene.classList.toggle('no-particles', !particlesOn);
   sfxCoin(); render(); saveGame(true);
 };
+
+
+/* ---------- mini-carte de progression (fenetre glissante de 15 stages) ---------- */
+function renderMinimap() {
+  if (stage === lastMmStage) return;
+  lastMmStage = stage;
+  const start = Math.max(1, stage - 3);
+  let html = '';
+  for (let n = start; n < start + 15; n++) {
+    const cls = [n === stage ? 'current' : '', n % 5 === 0 ? 'mega' : '', (n - 1) % 10 === 0 ? 'newzone' : ''].join(' ');
+    html += `<div class="mm-node ${cls}"><span class="mm-dot">${n % 5 === 0 ? '★' : '●'}</span><span class="mm-num">${n}</span></div>`;
+  }
+  document.getElementById('mmNodes').innerHTML = html;
+}
 
 /* ---------- braises d'ambiance ---------- */
 (function embers() {
