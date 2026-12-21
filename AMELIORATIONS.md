@@ -1,7 +1,7 @@
 # 🚀 Amélioration continue — Idle RPG animé
 
 **Principe : le jeu s'améliore en continu, sans qu'on ait à redemander.**
-À chaque nouvelle session, reprendre cette liste là où elle s'est arrêtée,
+À chaque session, reprendre cette liste là où elle s'est arrêtée,
 implémenter les prochaines améliorations, cocher les cases, bumper la
 version dans la démo (`vX.Y — amélioration continue`), tester, committer.
 
@@ -33,28 +33,36 @@ version dans la démo (`vX.Y — amélioration continue`), tester, committer.
 - [x] **v4 — Quêtes** 🎯 affichées sous le stage, récompenses en or
 - [x] **v4 — Gains hors ligne** 🌙 (or pendant l'absence, max 8 h)
 - [x] **v4 — Plein écran** ⛶ et badge de version
+- [x] **v5 — Zones** 🗺️ : le décor change tous les 10 stages
+      (Crépuscule → Nuit Étoilée → Donjon de Lave → Désert d'Aube →
+      Plaines de Neige, en boucle), bannière à chaque nouvelle zone
+- [x] **v5 — Équipement par héros** : 4 boutons dans la boutique,
+      chaque héros gagne +15% de puissance personnelle par niveau
+      (soin inclus pour la prêtresse)
+- [x] **v5 — Prestige** 🌟 : dès le stage 10, reboot contre des points
+      permanents (+3% de dégâts chacun, pour toujours)
+- [x] **v5 — Musique d'ambiance** 🎵 synthétisée en WebAudio
+      (arpèges doux, bouton on/off, éteinte par défaut)
 
 ## 🔜 À faire (prochaines salves, par priorité)
 
-1. [ ] **Zones / biomes** : nouveau fond tous les 10 stages
-   (nuit étoilée, donjon, désert, neige) — générer les fonds, les brancher
-   dans le défilement infini selon le stage
-2. [ ] **Équipement par héros** : 1 arme améliorable par héros
-   (le sprite change de niveau visiblement), panneau dédié
-3. [ ] **Prestige** : reboot volontaire contre un bonus permanent
-   (+% dégâts définitif), pour les stages très avancés
-4. [ ] **Poses de mort / blessure** dessinées pour les 8 persos
+1. [ ] **Vrais fonds de zones générés** : remplacer les filtres de zone
+   par 4 nouveaux décors peints (nuit, donjon de lave, désert, neige),
+   version boucle infinie pour chacun, bascule tous les 10 stages
+2. [ ] **Poses de mort / blessure** dessinées pour les 8 persos
    (chute + âme), en plus de la pose d'attaque
-5. [ ] **Musique d'ambiance** synthétisée en WebAudio (arpèges doux),
-   bouton 🎵 activable, éteinte par défaut
-6. [ ] **Succès 🏆** : panneau listant les exploits débloqués
+3. [ ] **Succès 🏆** : panneau listant les exploits débloqués
    (1er boss final, 100 victoires, 1000 🪙 gagnés…)
-7. [ ] **Mini-carte de progression** : frise des stages 1→N avec boss
+4. [ ] **Nouveaux ennemis par zone** : 1 ennemi thématique par zone
+   (squelette de glace en neige, imp de lave en donjon…)
+5. [ ] **Compagnon** : un petit pet qui flotte près de l'équipe,
+   mord l'ennemi de temps en temps, améliorable
+6. [ ] **Mini-carte de progression** : frise des stages 1→N avec boss
    marqués, cliquable pour revoir les zones
-8. [ ] **Réglage qualité** : particules on/off + mode éco pour mobile
-9. [ ] **Tutoriel éclair** : infobulles 1re partie (« Achète une épée ! »)
-10. [ ] **Équilibrage infini** : vérifier la courbe stage 20/50/100
-    (PV, dégâts, coûts) pour que les stages restent battables à l'infini
+7. [ ] **Réglage qualité** : particules on/off + mode éco pour mobile
+8. [ ] **Tutoriel éclair** : infobulles 1re partie (« Achète une épée ! »)
+9. [ ] **Équilibrage infini** : vérifier la courbe stage 20/50/100
+   (PV, dégâts, coûts) pour que les stages restent battables à l'infini
 
 ## 📌 Règles de chaque salve
 
@@ -62,3 +70,4 @@ version dans la démo (`vX.Y — amélioration continue`), tester, committer.
 - Tester la syntaxe JS (`node --check`) et les assets (HTTP 200) avant commit
 - Mettre à jour ce fichier : cocher fait, ajouter les idées nouvelles
 - Bumper la version affichée dans la démo (coin haut-droit)
+- **Ne pas s'arrêter en demandant quoi faire : prendre la liste et continuer**

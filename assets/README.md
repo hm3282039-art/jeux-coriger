@@ -99,6 +99,13 @@ hors ligne** 🌙 à chaque retour (or gagné pendant l'absence, max 8 h) ;
 bouton plein écran ⛶. La roadmap des prochaines améliorations (zones,
 équipement par héros, prestige…) est dans `../AMELIORATIONS.md` : le jeu
 continue d'être amélioré à chaque session, sans avoir à redemander.
+**v5** : **zones** qui changent tous les 10 stages (Nuit Étoilée, Donjon
+de Lave, Désert d'Aube, Plaines de Neige…) avec bannière d'entrée de zone,
+**équipement individuel** des 4 héros dans la boutique (+15% perso/niv),
+**Prestige** 🌟 dès le stage 10 (reboot contre des dégâts permanents
++3%/point) et **musique d'ambiance** 🎵 synthétisée (bouton on/off).
+La roadmap continue dans `../AMELIORATIONS.md` : à chaque session, la
+prochaine salve de la liste est implémentée automatiquement.
 
 Astuce : `team-preview.jpg` et `enemies-preview.jpg` sont des planches contact
 pour voir tous les sprites d'un coup, pas à utiliser en jeu.

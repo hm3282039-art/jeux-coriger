@@ -83,6 +83,17 @@
   .chest-btn.ready { display: block; animation: chestBounce .45s ease-in-out infinite; }
   @keyframes chestBounce { 0%,100% { transform: rotate(-6deg) scale(1); } 50% { transform: rotate(6deg) scale(1.18); } }
   .version-txt { color: rgba(255,233,168,.75); font-size: 11px; font-weight: 700; text-shadow: 0 2px 4px #000; pointer-events: none; text-align: right; }
+  .zone-txt { font-size: 11px; color: #ffd9a0; font-weight: 800; margin-top: 4px; letter-spacing: .5px; }
+  .strip img { transition: filter 1.2s ease; }
+  .zone-0 .strip img { filter: none; }
+  .zone-1 .strip img { filter: brightness(.72) hue-rotate(38deg) saturate(1.25); }
+  .zone-2 .strip img { filter: brightness(.82) hue-rotate(-32deg) saturate(1.65) contrast(1.08); }
+  .zone-3 .strip img { filter: sepia(.5) hue-rotate(-8deg) brightness(1.06) saturate(1.1); }
+  .zone-4 .strip img { filter: brightness(1.28) saturate(.5) hue-rotate(14deg); }
+  .hero-shop-row { margin-top: 8px; }
+  .upgrade-card.mini { min-width: 74px; padding: 5px 8px; }
+  .upgrade-card.mini .up-icon { font-size: 17px; }
+  .ui-btn.cant-afford { opacity: .55; }
 
   /* ===== BANNERS + COMBO ===== */
   #banner { position: absolute; top: 36%; left: 50%; transform: translate(-50%,-50%); text-align: center; z-index: 35; pointer-events: none; opacity: 0; }
@@ -245,6 +256,7 @@
       <div class="stage-big" id="stageBig">STAGE 1</div>
       <div class="stage-sub" id="stageSub">Squelette maudit</div>
       <div class="stage-dots" id="stageDots">●○○</div>
+      <div class="zone-txt" id="zoneTxt">🗺️ Ruines</div>
       <div class="quest-txt" id="questTxt">🎯 Bienvenue !</div>
     </div>
     <div class="right-col">
@@ -256,8 +268,9 @@
         <button class="ui-btn" id="btnReset">🗑️ Reset</button>
         <button class="ui-btn" id="btnPause">⏸ Pause</button>
         <button class="ui-btn" id="btnFS" title="Plein écran">⛶</button>
+        <button class="ui-btn cant-afford" id="btnMusic" title="Musique d'ambiance">🎵 Off</button>
       </div>
-      <div class="version-txt">🚀 v4.0 — amélioration continue</div>
+      <div class="version-txt">🚀 v5.0 — amélioration continue</div>
     </div>
   </div>
 
@@ -276,6 +289,13 @@
         <button class="upgrade-card" id="upShield"><span class="up-icon">🛡️</span><span class="up-name">Boucliers</span><span class="up-lvl" id="shieldLvlTxt">Niv.0</span><span class="up-effect">+20 PV max</span><span class="up-cost" id="shieldCostTxt">🪙 25</span></button>
         <button class="upgrade-card" id="upAmulet"><span class="up-icon">🔮</span><span class="up-name">Amulettes</span><span class="up-lvl" id="amuletLvlTxt">Niv.0</span><span class="up-effect">+12% ult & soin</span><span class="up-cost" id="amuletCostTxt">🪙 35</span></button>
       </div>
+      <div class="shop-row hero-shop-row">
+        <button class="upgrade-card mini" id="upHero0"><span class="up-icon">🛡️</span><span class="up-name">Chevalier</span><span class="up-lvl" id="heroLvlTxt0">Niv.0</span><span class="up-cost" id="heroCostTxt0">🪙 40</span></button>
+        <button class="upgrade-card mini" id="upHero1"><span class="up-icon">🔮</span><span class="up-name">Mage</span><span class="up-lvl" id="heroLvlTxt1">Niv.0</span><span class="up-cost" id="heroCostTxt1">🪙 40</span></button>
+        <button class="upgrade-card mini" id="upHero2"><span class="up-icon">🏹</span><span class="up-name">Archère</span><span class="up-lvl" id="heroLvlTxt2">Niv.0</span><span class="up-cost" id="heroCostTxt2">🪙 40</span></button>
+        <button class="upgrade-card mini" id="upHero3"><span class="up-icon">✨</span><span class="up-name">Prêtresse</span><span class="up-lvl" id="heroLvlTxt3">Niv.0</span><span class="up-cost" id="heroCostTxt3">🪙 40</span></button>
+      </div>
+      <button class="upgrade-card" id="btnPrestige" style="width:100%;margin-top:8px"><span class="up-name" id="prestigeTxt">🌟 Prestige</span><span class="up-effect" id="prestigeSubTxt">Stage 10 requis</span></button>
     </div>
     <div class="panel kills-pill" id="killsPill">💀 0 victoire</div>
   </div>
@@ -322,6 +342,7 @@ HERO_DEFS.forEach(d => { const i = new Image(); i.src = d.atk; });
 let stage = 1, inStage = 1, spawnCounter = 0, enemyIdx = 0, enemyMax = 203, enemyHp = 203;
 let isBoss = false, isGolden = false, isMegaBoss = false, enemyDmgMul = 1;
 let questIdx = 0, megaKills = 0, chestKills = 0, chestReady = false, offlineReward = 0, offlineMinutes = 0;
+let heroLvl = [0, 0, 0, 0], prestigePts = 0, lastZone = -1, srcMulNow = 1;
 let gold = 0, kills = 0, xp = 0, level = 1, combo = 0;
 let swordLvl = 0, shieldLvl = 0, amuletLvl = 0, dmgMul = 1;
 let paused = false, speed = 1, busy = false;
@@ -375,6 +396,15 @@ function render() {
   $('questTxt').textContent = questIdx < QUESTS.length ? '🎯 ' + QUESTS[questIdx].txt + ' (+' + QUESTS[questIdx].reward + ' 🪙)' : '🎯 Toutes les quêtes réussies ! 👑';
   $('btnChest').classList.toggle('ready', chestReady);
   checkQuests();
+  const zi = Math.floor((stage - 1) / 10) % 5;
+  if (zi !== lastZone) {
+    scene.classList.remove('zone-0', 'zone-1', 'zone-2', 'zone-3', 'zone-4');
+    scene.classList.add('zone-' + zi);
+    if (lastZone !== -1) { const zname = ZONES[zi].name; setTimeout(() => showBanner('🗺️ NOUVELLE ZONE', zname), 1800); sfxPortal(); }
+    lastZone = zi;
+  }
+  const zStart = Math.floor((stage - 1) / 50) * 50 + zi * 10 + 1;
+  $('zoneTxt').textContent = '🗺️ ' + ZONES[zi].name + ' • stages ' + zStart + '-' + (zStart + 9);
   updateShopUI();
   saveGame();
   $('lvlTxt').textContent = '⭐ NIVEAU ' + level;
@@ -594,7 +624,7 @@ function explosionAt(x, y, color) {
 
 /* ---------- dégâts ---------- */
 async function damageEnemy(dmg, crit, pt) {
-  dmg = Math.round(dmg * dmgMul);
+  dmg = Math.round(dmg * dmgMul * srcMulNow);
   enemyHp = Math.max(0, enemyHp - dmg);
   combo++; popCombo();
   crit ? sfxCrit() : sfxHit();
@@ -690,7 +720,7 @@ async function healerAttack(h) {
       { transform: `rotate(${ang}rad) scaleX(1)`, opacity: 0 }
     ], { duration: dur(650), easing: 'ease-out' }).onfinish = () => beam.remove();
     await wait(300);
-    const amount = Math.min(Math.round(rand(20, 34) * (1 + amuletLvl * .1)), target.maxHp - target.hp);
+    const amount = Math.min(Math.round(rand(20, 34) * (1 + amuletLvl * .1) * (1 + (heroLvl[3] || 0) * .15)), target.maxHp - target.hp);
     target.hp += amount; h.ult = Math.min(100, h.ult + 8); sfxHeal();
     spawnTextAt(to.x, to.y - 40, '+' + amount, 'heal');
     burst(to.x, to.y, '#8dff9a', 10, 55);
@@ -804,7 +834,7 @@ async function healerUlt(h) {
       { transform: 'scaleY(1)', opacity: 1, offset: .35 },
       { transform: 'scaleY(1)', opacity: 0 }
     ], { duration: dur(800), easing: 'ease-out' }).onfinish = () => pil.remove();
-    const amount = Math.min(Math.round(rand(45, 65) * (1 + amuletLvl * .12)), x.maxHp - x.hp);
+    const amount = Math.min(Math.round(rand(45, 65) * (1 + amuletLvl * .12) * (1 + (heroLvl[3] || 0) * .15)), x.maxHp - x.hp);
     if (amount > 0) {
       x.hp += amount;
       spawnTextAt(r.left + r.width / 2, r.top - 6, '+' + amount, 'heal');
@@ -998,6 +1028,7 @@ async function mainLoop() {
     let guard = 0;
     while (heroes[turn].hp <= 0 && guard++ < 4) turn = (turn + 1) % 4;
     const cur = heroes[turn];
+    srcMulNow = 1 + (heroLvl[turn] || 0) * .15;
     if (cur.ult >= 100) {
       cur.ult = 0; render();
       await ULTIMATES[turn](cur);
@@ -1032,7 +1063,18 @@ function updateShopUI() {
   $('upSword').classList.toggle('cant-afford', gold < swordCost());
   $('upShield').classList.toggle('cant-afford', gold < shieldCost());
   $('upAmulet').classList.toggle('cant-afford', gold < amuletCost());
+  for (let i = 0; i < 4; i++) {
+    const c = heroCost(i);
+    $('heroLvlTxt' + i).textContent = 'Niv.' + (heroLvl[i] || 0);
+    $('heroCostTxt' + i).textContent = '🪙 ' + c;
+    $('upHero' + i).classList.toggle('cant-afford', gold < c);
+  }
+  const pg = prestigeGain();
+  $('prestigeTxt').textContent = '🌟 Prestige +' + pg + ' pts (🌟 ' + prestigePts + ')';
+  $('prestigeSubTxt').textContent = stage >= 10 ? ('Reboot stage 1 — dégâts permanents +' + (pg * 3) + '%') : ('Stage 10 requis (actuel : stage ' + stage + ')');
+  $('btnPrestige').classList.toggle('cant-afford', stage < 10);
 }
+function recalcDmgMul() { dmgMul = (1 + swordLvl * .15) * (1 + prestigePts * .03); }
 function buyUpgrade(kind, btn) {
   initAudio();
   const cost = kind === 'sword' ? swordCost() : kind === 'shield' ? shieldCost() : amuletCost();
@@ -1044,7 +1086,7 @@ function buyUpgrade(kind, btn) {
   gold -= cost; sfxCoin();
   const r = btn.getBoundingClientRect();
   spawnTextAt(r.left + r.width / 2, r.top - 6, '-' + cost + ' 🪙', 'gold');
-  if (kind === 'sword') { swordLvl++; dmgMul = 1 + swordLvl * .15; }
+  if (kind === 'sword') { swordLvl++; recalcDmgMul(); }
   if (kind === 'shield') {
     shieldLvl++;
     heroes.forEach(h => { h.maxHp += 20; h.hp = Math.min(h.maxHp, h.hp + 20); burst(centerOf(h.img).x, centerOf(h.img).y, '#7dff8a', 8, 55); });
@@ -1056,7 +1098,41 @@ function buyUpgrade(kind, btn) {
 $('upSword').onclick = e => buyUpgrade('sword', e.currentTarget);
 $('upShield').onclick = e => buyUpgrade('shield', e.currentTarget);
 $('upAmulet').onclick = e => buyUpgrade('amulet', e.currentTarget);
+const heroCost = i => Math.ceil(40 * Math.pow(1.6, heroLvl[i] || 0));
+function buyHero(i, btn) {
+  initAudio();
+  const cost = heroCost(i);
+  if (gold < cost) {
+    sfxThud();
+    btn.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: dur(220) });
+    return;
+  }
+  gold -= cost; heroLvl[i] = (heroLvl[i] || 0) + 1; sfxCoin();
+  const r = btn.getBoundingClientRect();
+  spawnTextAt(r.left + r.width / 2, r.top - 6, '-' + cost + ' 🪙', 'gold');
+  burst(centerOf(heroes[i].img).x, centerOf(heroes[i].img).y, '#ffe45e', 12, 75);
+  btn.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: dur(220), easing: 'ease-out' });
+  updateShopUI(); render(); saveGame(true);
+}
+for (let i = 0; i < 4; i++) $('upHero' + i).onclick = e => buyHero(i, e.currentTarget);
+const prestigeGain = () => Math.max(0, Math.floor((stage - 1) / 2));
 
+$('btnPrestige').onclick = e => {
+  initAudio();
+  if (stage < 10) { sfxThud(); return; }
+  const gain = prestigeGain();
+  prestigePts += gain;
+  stage = 1; inStage = 1; spawnCounter = 0; gold = 0;
+  swordLvl = 0; shieldLvl = 0; amuletLvl = 0; heroLvl = [0, 0, 0, 0];
+  xp = 0; level = 1; chestKills = 0; chestReady = false;
+  recalcDmgMul();
+  heroes.forEach(h => { h.maxHp = h.max; h.hp = h.maxHp; h.ult = 0; });
+  setupLoadedEnemy();
+  showBanner('🌟 PRESTIGE !', '+' + gain + ' points — dégâts permanents +' + (gain * 3) + '% (total : ' + prestigePts + ')');
+  sfxLevelUp(); zoomPunch(1.08); screenShake(8);
+  heroes.forEach(h => burst(centerOf(h.img).x, centerOf(h.img).y, '#ffe45e', 12, 80));
+  render(); saveGame(true);
+};
 let lastSave = 0;
 function saveGame(force) {
   const now = Date.now();
@@ -1065,7 +1141,7 @@ function saveGame(force) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       gold, stage, inStage, spawnCounter, isGolden,
-      swordLvl, shieldLvl, amuletLvl, xp, level, kills, questIdx, megaKills, t: Date.now(),
+      swordLvl, shieldLvl, amuletLvl, xp, level, kills, questIdx, megaKills, heroLvl, prestigePts, t: Date.now(),
       hp: heroes.map(h => Math.round(h.hp))
     }));
   } catch (e) { /* localStorage indisponible : on joue sans sauvegarde */ }
@@ -1078,8 +1154,9 @@ function loadGame() {
     spawnCounter = d.spawnCounter || 0; isGolden = !!d.isGolden;
     swordLvl = d.swordLvl || 0; shieldLvl = d.shieldLvl || 0; amuletLvl = d.amuletLvl || 0;
     xp = d.xp || 0; level = d.level || 1; kills = d.kills || 0;
-    questIdx = d.questIdx || 0; megaKills = d.megaKills || 0;
-    dmgMul = 1 + swordLvl * .15;
+    questIdx = d.questIdx || 0; megaKills = d.megaKills || 0; prestigePts = d.prestigePts || 0;
+    if (Array.isArray(d.heroLvl)) heroLvl = [0, 1, 2, 3].map(i => d.heroLvl[i] || 0);
+    recalcDmgMul();
     heroes.forEach((h, i) => {
       h.maxHp = h.max + shieldLvl * 20;
       const sv = (d.hp && d.hp[i]) || h.maxHp;
@@ -1129,6 +1206,36 @@ function checkQuests() {
     $('goldPill').textContent = '🪙 ' + gold.toLocaleString('fr-FR');
   }
 }
+
+
+/* ---------- zones (changent tous les 10 stages) ---------- */
+const ZONES = [
+  { name: '🌅 Ruines du Crépuscule' },
+  { name: '🌌 Nuit Étoilée' },
+  { name: '🌋 Donjon de Lave' },
+  { name: "🏜️ Désert d'Aube" },
+  { name: '❄️ Plaines de Neige' }
+];
+
+/* ---------- musique d'ambiance (WebAudio, off par defaut) ---------- */
+let musicOn = false, musicTimer = null, musicStep = 0;
+const MUSIC_SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33];
+function musicTick() {
+  if (!musicOn || muted) return;
+  const n = MUSIC_SCALE[musicStep % MUSIC_SCALE.length];
+  tone(n, null, .42, 'triangle', .05);
+  if (musicStep % 8 === 0) tone(110, null, 1.4, 'sine', .05);
+  if (musicStep % 2 === 0) tone(n * 2, null, .22, 'sine', .018);
+  musicStep++;
+}
+$('btnMusic').onclick = e => {
+  initAudio();
+  musicOn = !musicOn;
+  e.currentTarget.textContent = musicOn ? '🎵 Musique' : '🎵 Off';
+  e.currentTarget.classList.toggle('cant-afford', !musicOn);
+  if (musicOn) { sfxCoin(); musicTimer = setInterval(musicTick, 430); }
+  else if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+};
 
 /* ---------- braises d'ambiance ---------- */
 (function embers() {
