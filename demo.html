@@ -106,7 +106,25 @@
   .enemy-unit.dead .sprite-wrap { transform: rotate(14deg) translateY(18px) scale(.85); filter: grayscale(.7) brightness(.5); opacity: 0; transition: all .5s ease-in; }
   .enemy-unit.dead .sprite { animation: none; }
 
-  .scene.paused .strip, .scene.paused .sprite, .scene.paused .ground-shadow, .scene.paused .ember { animation-play-state: paused; }
+  .scene.paused .strip, .scene.paused .sprite, .scene.paused .ground-shadow, .scene.paused .ember,
+  .scene.hitstop .strip, .scene.hitstop .sprite, .scene.hitstop .ground-shadow, .scene.hitstop .ember { animation-play-state: paused; }
+  .ultbar { height: 6px; background: rgba(0,0,0,.65); border: 1px solid rgba(200,160,255,.6); border-radius: 99px; overflow: hidden; margin-top: 4px; position: relative; }
+  .ultbar .fill { height: 100%; width: 0%; background: linear-gradient(90deg,#7b6cff,#ff5ee1); transition: width .35s; box-shadow: 0 0 8px #c084ff; }
+  .hero-card.ult-ready { border-color: #c084ff; animation: ultPulse 1s ease-in-out infinite; }
+  @keyframes ultPulse { 50% { box-shadow: 0 0 18px rgba(190,110,255,.9); transform: scale(1.04); } }
+  .hero-unit.ult-ready .sprite { filter: brightness(1.18) drop-shadow(0 0 16px rgba(190,110,255,.9)); }
+  .hpbar { position: relative; }
+  .hpbar .fill { position: absolute; left: 0; top: 0; bottom: 0; }
+  .hpbar .ghost { background: rgba(255,255,255,.75) !important; transition: width .6s ease .35s !important; z-index: 0; }
+  .hpbar.big .fill { z-index: 1; }
+  .pillar { position: absolute; pointer-events: none; border-radius: 8px; filter: blur(1px);
+    background: linear-gradient(180deg, transparent, rgba(255,235,150,.5) 35%, rgba(255,210,80,.65) 62%, transparent); }
+  .hero-unit:nth-child(1) .sprite { height: clamp(135px, 30vh, 235px); }
+  .hero-unit:nth-child(2) { margin-bottom: 16px; }
+  .hero-unit:nth-child(2) .sprite { height: clamp(105px, 23vh, 180px); }
+  .hero-unit:nth-child(3) .sprite { height: clamp(125px, 28vh, 220px); }
+  .hero-unit:nth-child(4) { margin-bottom: 14px; }
+  .hero-unit:nth-child(4) .sprite { height: clamp(108px, 24vh, 185px); }
 
   /* ===== EFFETS (projectiles, particules, slashes, textes) ===== */
   #fx { position: absolute; inset: 0; z-index: 20; pointer-events: none; overflow: hidden; }
@@ -179,7 +197,7 @@
     <!-- ENNEMI -->
     <div class="enemy-unit" id="enemyUnit">
       <div class="enemy-nameplate">
-        <div class="hpbar big"><div class="fill" id="enemyHp"></div></div>
+        <div class="hpbar big"><div class="fill ghost" id="enemyGhost"></div><div class="fill" id="enemyHp"></div></div>
         <div class="hname" id="enemyName">Squelette maudit</div>
       </div>
       <div class="sprite-wrap">
@@ -204,6 +222,7 @@
     <div class="right-col">
       <div class="panel gold-pill" id="goldPill">🪙 0</div>
       <div class="btn-row">
+        <button class="ui-btn" id="btnSound">🔊 Son</button>
         <button class="ui-btn" id="btnSpeed">⏩ x1</button>
         <button class="ui-btn" id="btnPause">⏸ Pause</button>
       </div>
@@ -237,17 +256,17 @@ const ENEMIES = [
 ENEMIES.forEach(e => { const i = new Image(); i.src = e.src; });
 
 const HERO_DEFS = [
-  { name: 'Chevalier', icon: '🛡️', img: 'assets/heroes/hero1-knight.png', max: 130 },
-  { name: 'Mage',      icon: '🔮', img: 'assets/heroes/hero2-mage.png',   max: 95 },
-  { name: 'Archère',   icon: '🏹', img: 'assets/heroes/hero3-archer.png', max: 105 },
-  { name: 'Prêtresse', icon: '✨', img: 'assets/heroes/hero4-healer.png', max: 100 }
+  { name: 'Chevalier', icon: '🛡️', img: 'assets/heroes/hero1-knight.png', max: 130, ultGain: 26 },
+  { name: 'Mage',      icon: '🔮', img: 'assets/heroes/hero2-mage.png',   max: 95, ultGain: 34 },
+  { name: 'Archère',   icon: '🏹', img: 'assets/heroes/hero3-archer.png', max: 105, ultGain: 30 },
+  { name: 'Prêtresse', icon: '✨', img: 'assets/heroes/hero4-healer.png', max: 100, ultGain: 27 }
 ];
 // cartes d'équipe dans le HUD
 const cardsBox = $('heroCards');
 HERO_DEFS.forEach((d, i) => {
   const c = document.createElement('div'); c.className = 'hero-card'; c.id = 'card' + i;
   c.innerHTML = `<img src="${d.img}" alt=""><div class="card-info"><div class="card-name">${d.icon} ${d.name}</div>
-    <div class="card-hpbar"><div class="fill" id="cardFill${i}"></div></div><div class="card-hp-text" id="cardTxt${i}"></div></div>`;
+    <div class="card-hpbar"><div class="fill" id="cardFill${i}"></div></div><div class="card-hp-text" id="cardTxt${i}"></div><div class="ultbar"><div class="fill" id="ultFill${i}"></div></div></div>`;
   cardsBox.appendChild(c);
 });
 
@@ -256,7 +275,7 @@ const heroes = HERO_DEFS.map((d, i) => ({
   el: $('hero' + i), wrap: $('hero' + i).querySelector('.sprite-wrap'), img: $('hero' + i).querySelector('.sprite'),
   fill: $('hero' + i).querySelector('.hpbar .fill'), card: $('card' + i),
   cardFill: $('cardFill' + i), cardTxt: $('cardTxt' + i),
-  hp: d.max, maxHp: d.max
+  hp: d.max, maxHp: d.max, ult: 0, ultGain: d.ultGain, ultFill: $('ultFill' + i)
 }));
 
 let stage = 1, enemyIdx = 0, enemyMax = 170, enemyHp = 170;
@@ -279,10 +298,14 @@ function render() {
     h.cardFill.style.width = pct + '%';
     h.cardFill.style.background = pct > 35 ? '' : 'linear-gradient(180deg,#ffb09d,#d92b2b)';
     h.cardTxt.textContent = Math.max(0, Math.ceil(h.hp)) + ' / ' + h.maxHp + ' PV';
+    h.ultFill.style.width = h.ult + '%';
+    h.card.classList.toggle('ult-ready', h.ult >= 100);
+    h.el.classList.toggle('ult-ready', h.ult >= 100);
     h.el.classList.toggle('dead', h.hp <= 0);
     h.card.classList.toggle('dead', h.hp <= 0);
   });
   $('enemyHp').style.width = Math.max(0, enemyHp / enemyMax * 100) + '%';
+  $('enemyGhost').style.width = Math.max(0, enemyHp / enemyMax * 100) + '%';
   $('enemyName').textContent = ENEMIES[enemyIdx].name + ' niv.' + stage;
   $('stageBig').textContent = 'STAGE ' + stage;
   $('stageSub').textContent = '⚔️ ' + ENEMIES[enemyIdx].name + ' ⚔️';
@@ -294,10 +317,12 @@ function render() {
   comboEl.style.opacity = combo >= 3 ? '1' : '0';
   if (combo >= 3) comboEl.textContent = '🔥 COMBO x' + combo;
 }
+let bannerToken = 0;
 function showBanner(t, s) {
   $('bannerT').textContent = t; $('bannerS').textContent = s || '';
+  const tok = ++bannerToken;
   banner.classList.remove('show'); void banner.offsetWidth; banner.classList.add('show');
-  setTimeout(() => banner.classList.remove('show'), 1950);
+  setTimeout(() => { if (tok === bannerToken) banner.classList.remove('show'); }, 1950);
 }
 function popCombo() {
   if (combo < 3) return;
@@ -306,6 +331,55 @@ function popCombo() {
     { transform: 'translateX(-50%) scale(1) rotate(0deg)' }
   ], { duration: dur(180), easing: 'ease-out' });
 }
+
+
+/* ---------- sons de jeu (WebAudio, synthetique, aucun fichier) ---------- */
+let audioCtx = null, masterGain = null, noiseBuffer = null, muted = false;
+function initAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain(); masterGain.gain.value = .85; masterGain.connect(audioCtx.destination);
+    noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+    const d = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+window.addEventListener('pointerdown', initAudio);
+function tone(f, f2, durS, type, vol, delay) {
+  if (!audioCtx || muted) return;
+  const t0 = audioCtx.currentTime + (delay || 0);
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0);
+  if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(f2, 1), t0 + durS);
+  g.gain.setValueAtTime(vol || .12, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + durS);
+  o.connect(g); g.connect(masterGain); o.start(t0); o.stop(t0 + durS + .02);
+}
+function noiseHit(freq, durS, vol, type, delay) {
+  if (!audioCtx || muted) return;
+  const t0 = audioCtx.currentTime + (delay || 0);
+  const src = audioCtx.createBufferSource(); src.buffer = noiseBuffer; src.loop = true;
+  const flt = audioCtx.createBiquadFilter(); flt.type = type || 'lowpass'; flt.frequency.value = freq;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol || .15, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + durS);
+  src.connect(flt); flt.connect(g); g.connect(masterGain); src.start(t0); src.stop(t0 + durS + .02);
+}
+const sfxCrit = () => sfxHit(true);
+const sfxHit  = crit => { noiseHit(crit ? 1900 : 900, crit ? .16 : .09, crit ? .22 : .15); tone(crit ? 720 : 190, crit ? 170 : 60, crit ? .18 : .1, 'square', crit ? .12 : .09); };
+const sfxThud = () => { tone(110, 45, .14, 'sine', .2); noiseHit(500, .1, .12); };
+const sfxSlash = () => { noiseHit(2800, .13, .1, 'bandpass'); tone(900, 250, .11, 'sawtooth', .05); };
+const sfxExplosion = () => { noiseHit(420, .5, .3); tone(95, 28, .5, 'sine', .32); };
+const sfxCast = () => { tone(280, 920, .32, 'sine', .07); noiseHit(1800, .25, .05, 'highpass'); };
+const sfxArrow = () => { noiseHit(3200, .08, .12, 'highpass'); tone(1300, 300, .09, 'square', .06); };
+const sfxHeal = () => { tone(660, null, .16, 'sine', .1); tone(880, null, .22, 'sine', .1, .09); tone(1320, null, .3, 'sine', .07, .18); };
+const sfxCoin = () => { tone(1318, null, .07, 'square', .08); tone(1760, null, .14, 'square', .08, .06); };
+const sfxLevelUp = () => [523, 659, 784, 1046].forEach((f, i) => tone(f, null, .22, 'triangle', .12, i * .09));
+const sfxUlt = () => { tone(180, 1250, .55, 'sawtooth', .1); noiseHit(900, .5, .06, 'bandpass'); };
+const sfxDragon = () => { noiseHit(700, .5, .18); tone(140, 60, .45, 'sawtooth', .07); };
+const sfxDie = () => { tone(420, 55, .55, 'sawtooth', .12); noiseHit(600, .4, .1); };
+const sfxPortal = () => { tone(160, 640, .45, 'sine', .08); noiseHit(1400, .3, .05, 'bandpass'); };
 
 /* ---------- effets visuels ---------- */
 const centerOf = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r }; };
@@ -359,6 +433,22 @@ function screenShake(power) {
   for (let i = 0; i < 5; i++) frames.push({ transform: `translate(${rand(-p, p)}px,${rand(-p, p)}px)` });
   frames.push({ transform: 'translate(0,0)' });
   arena.animate(frames, { duration: dur(280), easing: 'ease-out' });
+}
+async function hitstop(ms) { scene.classList.add('hitstop'); await wait(ms); scene.classList.remove('hitstop'); }
+function zoomPunch(s) { arena.animate([{ transform: 'scale(1)' }, { transform: `scale(${s || 1.05})` }, { transform: 'scale(1)' }], { duration: dur(380), easing: 'ease-out' }); }
+function dustAt(el, n) {
+  const r = el.getBoundingClientRect();
+  for (let i = 0; i < (n || 8); i++) {
+    const p = document.createElement('div'); p.className = 'particle';
+    const sz = rand(8, 18);
+    p.style.cssText = `left:${r.left + rand(15, 85) * r.width / 100}px;top:${r.bottom - 8}px;width:${sz}px;height:${sz}px;background:rgba(195,175,155,.55);`;
+    fx.appendChild(p);
+    const a = p.animate([
+      { transform: 'translate(-50%,-50%) scale(1)', opacity: .85 },
+      { transform: `translate(${rand(-46, 46)}px,${rand(-26, -6)}px) scale(.3)`, opacity: 0 }
+    ], { duration: dur(rand(350, 600)), easing: 'ease-out' });
+    a.onfinish = () => p.remove();
+  }
 }
 function knockback(wrap, dir, power) {
   const p = power || 18;
@@ -440,13 +530,17 @@ function explosionAt(x, y, color) {
 async function damageEnemy(dmg, crit, pt) {
   enemyHp = Math.max(0, enemyHp - dmg);
   combo++; popCombo();
+  crit ? sfxCrit() : sfxHit();
+  if (crit) zoomPunch(1.045);
   spawnTextAt(pt.x, pt.y - 30, '-' + dmg + (crit ? ' 💥' : ''), crit ? 'crit' : '');
   render();
+  if (crit) await hitstop(95);
   if (enemyHp <= 0 && !busy) { busy = true; await killEnemy(); busy = false; }
 }
 function damageHero(h, dmg) {
   h.hp = Math.max(0, h.hp - dmg);
   combo = 0;
+  sfxThud();
   spawnTextOn(h.img, '-' + dmg);
   render();
 }
@@ -455,6 +549,7 @@ function damageHero(h, dmg) {
 async function knightAttack(h) {
   const hr = h.img.getBoundingClientRect(), er = enemySprite.getBoundingClientRect();
   const dx = Math.max(80, er.left - hr.right - 14);
+  dustAt(h.img, 7);
   const trail = setInterval(() => afterimage(h.wrap), 65);
   const dash = h.wrap.animate([
     { transform: 'translate(0,0) rotate(0deg)' },
@@ -463,6 +558,7 @@ async function knightAttack(h) {
     { transform: 'translate(0,0) rotate(0deg)' }
   ], { duration: dur(560), easing: 'ease-in-out' });
   await wait(240);
+  sfxSlash(); dustAt(enemySprite, 6);
   const c = centerOf(enemySprite);
   slashAt(c.x, c.y, '#ffffff', rand(-35, 5), 1.15);
   slashAt(c.x, c.y, '#9adcff', rand(120, 170), .9);
@@ -473,13 +569,13 @@ async function knightAttack(h) {
   await dash.finished.catch(() => {}); clearInterval(trail);
 }
 async function mageAttack(h) {
-  castGlow(h.img, 'rgba(90,160,255,.9)');
+  castGlow(h.img, 'rgba(90,160,255,.9)'); sfxCast();
   h.img.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-8px) rotate(-2deg)' }, { transform: 'translateY(0)' }], { duration: dur(420) });
   const r = h.img.getBoundingClientRect();
   const from = { x: r.right - r.width * .08, y: r.top + r.height * .24 };
   const c = centerOf(enemySprite);
   await projectile(from, c, 'fire', 480, 340);
-  explosionAt(c.x, c.y, '#ff8c2e');
+  explosionAt(c.x, c.y, '#ff8c2e'); sfxExplosion();
   screenShake(5); flashImg(enemySprite); knockback(enemyWrap, 1, 14);
   const crit = Math.random() < .3;
   await damageEnemy(Math.round(rand(21, 34) * (crit ? 1.7 : 1)), crit, c);
@@ -492,6 +588,7 @@ async function archerAttack(h) {
   const from = { x: r.right - r.width * .04, y: r.top + r.height * .4 };
   const er = enemySprite.getBoundingClientRect();
   const to = { x: er.left + er.width * rand(25, 60) / 100, y: er.top + er.height * rand(25, 55) / 100 };
+  sfxArrow();
   await projectile(from, to, 'arrow', 270, 0);
   burst(to.x, to.y, '#ffe9a8', 7, 45);
   flashImg(enemySprite); knockback(enemyWrap, 1, 10);
@@ -520,7 +617,7 @@ async function healerAttack(h) {
     ], { duration: dur(650), easing: 'ease-out' }).onfinish = () => beam.remove();
     await wait(300);
     const amount = Math.min(rand(20, 34), target.maxHp - target.hp);
-    target.hp += amount;
+    target.hp += amount; h.ult = Math.min(100, h.ult + 8); sfxHeal();
     spawnTextAt(to.x, to.y - 40, '+' + amount, 'heal');
     burst(to.x, to.y, '#8dff9a', 10, 55);
     ring(to.x, to.y, '#7dff8a', 22);
@@ -533,12 +630,119 @@ async function healerAttack(h) {
     const from = { x: r.right - r.width * .12, y: r.top + r.height * .2 };
     const c = centerOf(enemySprite);
     await projectile(from, c, 'gold', 440, 280);
-    explosionAt(c.x, c.y, '#ffe45e');
+    explosionAt(c.x, c.y, '#ffe45e'); sfxExplosion();
     flashImg(enemySprite); knockback(enemyWrap, 1, 10);
     await damageEnemy(rand(13, 21), false, c);
   }
 }
 const HERO_ATTACKS = [knightAttack, mageAttack, archerAttack, healerAttack];
+
+
+/* ---------- ULTIMES : vetus quand la jauge violette est pleine ---------- */
+async function knightUlt(h) {
+  showBanner("🛡️ LAME DU LION", "ULTIME du Chevalier !");
+  sfxUlt(); zoomPunch(1.07); castGlow(h.img, 'rgba(255,200,80,.95)');
+  await wait(650);
+  const s0 = stage;
+  for (let k = 0; k < 3; k++) {
+    if (stage !== s0 || enemyHp <= 0) break;
+    const hr = h.img.getBoundingClientRect(), er = enemySprite.getBoundingClientRect();
+    const dx = Math.max(80, er.left - hr.right - 14);
+    dustAt(h.img, 7);
+    const trail = setInterval(() => afterimage(h.wrap), 60);
+    const dash = h.wrap.animate([
+      { transform: 'translate(0,0)' },
+      { transform: `translate(${dx}px,-34px) rotate(3deg)`, offset: .42 },
+      { transform: `translate(${dx}px,2px) rotate(-1deg)`, offset: .6 },
+      { transform: 'translate(0,0)' }
+    ], { duration: dur(520), easing: 'ease-in-out' });
+    await wait(225);
+    sfxSlash(); dustAt(enemySprite, 8);
+    const c = centerOf(enemySprite);
+    slashAt(c.x, c.y, '#ffd257', rand(-40, 0), 1.5);
+    slashAt(c.x, c.y, '#ffffff', rand(100, 160), 1.2);
+    burst(c.x, c.y, '#ffe45e', 14, 95);
+    flashImg(enemySprite); knockback(enemyWrap, 1, 22);
+    await damageEnemy(rand(24, 36), k === 2, c);
+    await dash.finished.catch(() => {}); clearInterval(trail);
+    await wait(130);
+  }
+  if (stage === s0 && enemyHp > 0) { const c = centerOf(enemySprite); explosionAt(c.x, c.y, '#ffd257'); sfxExplosion(); screenShake(10); }
+}
+async function mageUlt(h) {
+  showBanner("☄️ PLUIE DE MÉTÉORES", "ULTIME de la Mage !");
+  sfxUlt(); castGlow(h.img, 'rgba(90,160,255,.95)');
+  await wait(600);
+  const s0 = stage;
+  for (let i = 0; i < 5; i++) {
+    if (stage !== s0 || enemyHp <= 0) break;
+    const c0 = centerOf(enemySprite);
+    const to = { x: c0.x + rand(-75, 75), y: c0.y + rand(-55, 60) };
+    const from = { x: to.x + rand(90, 270), y: Math.max(70, to.y - rand(230, 350)) };
+    sfxCast();
+    await projectile(from, to, 'fire', 430, 0);
+    explosionAt(to.x, to.y, '#ff8c2e'); sfxExplosion(); screenShake(4);
+    flashImg(enemySprite);
+    await damageEnemy(rand(17, 25), Math.random() < .25, to);
+    await wait(90);
+  }
+}
+async function archerUlt(h) {
+  showBanner("🏹 VOLÉE PERFORANTE", "ULTIME de l'Archère !");
+  sfxUlt(); castGlow(h.img, 'rgba(255,170,90,.9)');
+  await wait(500);
+  const s0 = stage;
+  for (let i = 0; i < 6; i++) {
+    if (stage !== s0 || enemyHp <= 0) break;
+    const r = h.img.getBoundingClientRect(), er = enemySprite.getBoundingClientRect();
+    const from = { x: r.right - r.width * .04, y: r.top + r.height * .4 };
+    const to = { x: er.left + er.width * rand(15, 75) / 100, y: er.top + er.height * rand(18, 65) / 100 };
+    h.img.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(0)' }], { duration: dur(220) });
+    sfxArrow();
+    await projectile(from, to, 'arrow', 235, 0);
+    burst(to.x, to.y, '#ffe9a8', 6, 45);
+    flashImg(enemySprite);
+    await damageEnemy(rand(13, 20), Math.random() < .2, to);
+    await wait(60);
+  }
+}
+async function healerUlt(h) {
+  showBanner("✨ LUMIÈRE DIVINE", "ULTIME de la Prêtresse !");
+  sfxUlt(); castGlow(h.img, 'rgba(255,215,90,.95)');
+  await wait(550);
+  const s0 = stage;
+  heroes.filter(x => x.hp > 0).forEach(x => {
+    const r = x.img.getBoundingClientRect();
+    const pil = document.createElement('div'); pil.className = 'pillar';
+    pil.style.cssText = `left:${r.left - 6}px;top:${r.top - 26}px;width:${r.width + 12}px;height:${r.height + 36}px;transform-origin:bottom center;`;
+    fx.appendChild(pil);
+    pil.animate([
+      { transform: 'scaleY(.5)', opacity: 0 },
+      { transform: 'scaleY(1)', opacity: 1, offset: .35 },
+      { transform: 'scaleY(1)', opacity: 0 }
+    ], { duration: dur(800), easing: 'ease-out' }).onfinish = () => pil.remove();
+    const amount = Math.min(rand(45, 65), x.maxHp - x.hp);
+    if (amount > 0) {
+      x.hp += amount;
+      spawnTextAt(r.left + r.width / 2, r.top - 6, '+' + amount, 'heal');
+      burst(r.left + r.width / 2, r.top + r.height / 2, '#8dff9a', 8, 50);
+    }
+    castGlow(x.img, 'rgba(255,215,90,.9)');
+  });
+  sfxHeal(); render();
+  await wait(700);
+  if (stage === s0 && enemyHp > 0) {
+    const r = h.img.getBoundingClientRect();
+    const from = { x: r.right - r.width * .12, y: r.top + r.height * .2 };
+    const c = centerOf(enemySprite);
+    sfxCast();
+    await projectile(from, c, 'gold', 440, 260);
+    explosionAt(c.x, c.y, '#ffe45e'); sfxExplosion();
+    flashImg(enemySprite); knockback(enemyWrap, 1, 18);
+    await damageEnemy(rand(34, 48), true, c);
+  }
+}
+const ULTIMATES = [knightUlt, mageUlt, archerUlt, healerUlt];
 
 /* ---------- attaques de l'ennemi (selon le type) ---------- */
 async function enemyAttack() {
@@ -553,6 +757,7 @@ async function enemyAttack() {
     // le dragon crache un jet de flammes
     const er = enemySprite.getBoundingClientRect();
     const from = { x: er.left + er.width * .06, y: er.top + er.height * .34 };
+    sfxDragon();
     for (let i = 0; i < 18; i++) {
       const p = document.createElement('div'); p.className = 'particle';
       const s = rand(10, 24);
@@ -569,7 +774,7 @@ async function enemyAttack() {
     // le démon lance un orbe sombre
     const er = enemySprite.getBoundingClientRect();
     const from = { x: er.left + er.width * .2, y: er.top + er.height * .35 };
-    castGlow(enemySprite, 'rgba(180,77,255,.9)');
+    castGlow(enemySprite, 'rgba(180,77,255,.9)'); sfxCast();
     await projectile(from, tc, 'dark', 460, 260);
     explosionAt(tc.x, tc.y, '#b44dff');
   } else {
@@ -584,6 +789,7 @@ async function enemyAttack() {
       { transform: 'translate(0,0)' }
     ], { duration: dur(big ? 620 : 520), easing: 'ease-in-out' });
     await wait(big ? 290 : 240);
+    sfxSlash();
     slashAt(tc.x, tc.y, big ? '#ff9a3d' : '#ff5e5e', rand(130, 200), big ? 1.3 : 1);
     burst(tc.x, tc.y, big ? '#ff9a3d' : '#ff5e5e', 12, 80);
     if (big) screenShake(8);
@@ -597,23 +803,32 @@ async function enemyAttack() {
 /* ---------- mort de l'ennemi, récompenses, niveau ---------- */
 async function killEnemy() {
   const c = centerOf(enemySprite);
-  explosionAt(c.x, c.y, '#ffd257');
+  explosionAt(c.x, c.y, '#ffd257'); sfxExplosion(); sfxDie();
   burst(c.x, c.y, '#ffe45e', 22, 130);
+  for (let i = 0; i < 7; i++) {
+    const p = document.createElement('div'); p.className = 'particle';
+    const sz = rand(6, 12);
+    p.style.cssText = `left:${c.x + rand(-42, 42)}px;top:${c.y + rand(-20, 30)}px;width:${sz}px;height:${sz}px;background:radial-gradient(circle,#e9d5ff,#8b3dff 70%,transparent);box-shadow:0 0 12px #a855f7;`;
+    fx.appendChild(p);
+    const sa = p.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(${rand(-48, 48)}px,-115px) scale(.4)`, opacity: 0 }], { duration: dur(rand(800, 1200)), easing: 'ease-out' });
+    sa.onfinish = () => p.remove();
+  }
   screenShake(9);
   const gained = 12 + stage * 4;
-  gold += gained; kills++;
+  gold += gained; kills++; sfxCoin();
   spawnTextAt(c.x, c.y - 60, '+' + gained + ' 🪙', 'gold');
   $('goldPill').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: dur(300) });
   enemyUnit.classList.add('dead');
   render();
-  await wait(650);
+  showBanner('✅ STAGE ' + stage + ' RÉUSSI !', "+" + gained + " 🪙 pour l'équipe");
+  await wait(1250);
 
   // XP + passage de niveau
   xp += 30;
   if (xp >= 100) {
     xp -= 100; level++;
     heroes.forEach(h => { h.maxHp += 12; h.hp = h.maxHp; });
-    showBanner('⭐ NIVEAU ' + level + ' !', 'Toute l\'équipe est soignée et plus forte');
+    showBanner('⭐ NIVEAU ' + level + ' !', "Toute l'équipe est soignée et plus forte"); sfxLevelUp();
     heroes.forEach(h => { burst(centerOf(h.img).x, centerOf(h.img).y, '#ffe45e', 10, 70); castGlow(h.img, 'rgba(255,210,60,.95)'); });
     render();
     await wait(900);
@@ -634,6 +849,7 @@ async function killEnemy() {
   const ps = er.height * .85;
   portal.style.cssText = `left:${er.left + er.width / 2 - ps / 2}px;top:${er.top + er.height * .55 - ps / 2}px;width:${ps}px;height:${ps}px;`;
   fx.appendChild(portal);
+  sfxPortal(); dustAt(enemySprite, 10);
   portal.animate([
     { transform: 'rotate(0deg) scale(.3)', opacity: 1 },
     { transform: 'rotate(260deg) scale(1.15)', opacity: 1, offset: .6 },
@@ -668,7 +884,15 @@ async function mainLoop() {
     // un héros attaque (à tour de rôle), 4 tours = 1 round d'équipe
     let guard = 0;
     while (heroes[turn].hp <= 0 && guard++ < 4) turn = (turn + 1) % 4;
-    await HERO_ATTACKS[turn](heroes[turn]);
+    const cur = heroes[turn];
+    if (cur.ult >= 100) {
+      cur.ult = 0; render();
+      await ULTIMATES[turn](cur);
+    } else {
+      await HERO_ATTACKS[turn](cur);
+      cur.ult = Math.min(100, cur.ult + cur.ultGain);
+      render();
+    }
     turn = (turn + 1) % 4;
     // l'ennemi riposte une fois par round complet (après la prêtresse)
     if (turn === 0 && enemyHp > 0 && heroes.some(h => h.hp > 0)) {
@@ -694,6 +918,12 @@ $('btnPause').onclick = e => {
   paused = !paused;
   scene.classList.toggle('paused', paused);
   e.target.textContent = paused ? '▶ Reprendre' : '⏸ Pause';
+};
+$('btnSound').onclick = e => {
+  initAudio();
+  muted = !muted;
+  e.target.textContent = muted ? '🔇 Muet' : '🔊 Son';
+  if (!muted) sfxCoin();
 };
 $('btnSpeed').onclick = e => {
   speed = speed >= 3 ? 1 : speed + 1;

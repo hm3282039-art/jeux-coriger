@@ -65,7 +65,11 @@ attaque animée (dash + slash du chevalier, boule de feu de la mage, flèche de
 l'archère, rayon de soin de la prêtresse), les ennemis ripostent selon leur
 type (jet de flammes du dragon, orbe sombre du démon, charges de l'orque et
 du squelette), avec impacts, particules, secousses d'écran, critiques,
-combo, flash de dégâts et knockback.
+combo, flash de dégâts et knockback. Jauge violette sous chaque carte :
+quand elle est pleine, le héros déclenche son **ultime** (Lame du Lion,
+Pluie de Météores, Volée Perforante, Lumière Divine). Sons de jeu en
+WebAudio intégrés (bouton 🔊, aucun fichier audio) : impacts, explosions,
+soins, or, niveau. Boutons Pause et vitesse x1/x2/x3 en haut à droite.
 
 Astuce : `team-preview.jpg` et `enemies-preview.jpg` sont des planches contact
 pour voir tous les sprites d'un coup, pas à utiliser en jeu.
