@@ -4,16 +4,16 @@
 import type { EnemyDef, DungeonChapter } from '../core/types'
 
 export const ENEMIES: EnemyDef[] = [
-  { id: 'slime', name: 'Slime', hp: 90, atk: 14, def: 4, spd: 20, xp: 12, gold: 15, icon: '🟢', color: '#22c55e' },
-  { id: 'goblin', name: 'Gobelin', hp: 120, atk: 18, def: 6, spd: 35, xp: 16, gold: 22, icon: '👺', color: '#84cc16' },
+  { id: 'slime', name: 'Slime', hp: 90, atk: 14, def: 4, spd: 20, xp: 12, gold: 15, icon: '🟢', color: '#22c55e', img: '/images/enemies/slime.png' },
+  { id: 'goblin', name: 'Gobelin', hp: 120, atk: 18, def: 6, spd: 35, xp: 16, gold: 22, icon: '👺', color: '#84cc16', img: '/images/enemies/goblin.png' },
   { id: 'wolf', name: 'Loup Sauvage', hp: 140, atk: 22, def: 5, spd: 55, xp: 20, gold: 18, icon: '🐺', color: '#6b7280' },
-  { id: 'skeleton', name: 'Squelette', hp: 170, atk: 24, def: 12, spd: 30, xp: 24, gold: 30, icon: '💀', color: '#e5e7eb' },
-  { id: 'orc', name: 'Orc', hp: 260, atk: 32, def: 16, spd: 25, xp: 34, gold: 45, icon: '👹', color: '#16a34a' },
+  { id: 'skeleton', name: 'Squelette', hp: 170, atk: 24, def: 12, spd: 30, xp: 24, gold: 30, icon: '💀', color: '#e5e7eb', img: '/images/enemies/skeleton.png' },
+  { id: 'orc', name: 'Orc', hp: 260, atk: 32, def: 16, spd: 25, xp: 34, gold: 45, icon: '👹', color: '#16a34a', img: '/images/enemies/orc.png' },
   { id: 'mage', name: 'Mage Noir', hp: 200, atk: 42, def: 10, spd: 40, xp: 40, gold: 55, icon: '🧙', color: '#7c3aed' },
   { id: 'golem', name: 'Golem', hp: 480, atk: 38, def: 30, spd: 15, xp: 55, gold: 70, icon: '🗿', color: '#92400e' },
   { id: 'vampire', name: 'Vampire', hp: 320, atk: 52, def: 18, spd: 60, xp: 65, gold: 90, icon: '🧛', color: '#dc2626' },
-  { id: 'dragon', name: 'Dragonnet', hp: 700, atk: 65, def: 25, spd: 45, xp: 90, gold: 130, icon: '🐲', color: '#f97316' },
-  { id: 'demon', name: 'Démon', hp: 550, atk: 75, def: 28, spd: 50, xp: 110, gold: 160, icon: '😈', color: '#9333ea' },
+  { id: 'dragon', name: 'Dragonnet', hp: 700, atk: 65, def: 25, spd: 45, xp: 90, gold: 130, icon: '🐲', color: '#f97316', img: '/images/enemies/dragon.png' },
+  { id: 'demon', name: 'Démon', hp: 550, atk: 75, def: 28, spd: 50, xp: 110, gold: 160, icon: '😈', color: '#9333ea', img: '/images/enemies/demon.png' },
   // Boss
   { id: 'boss1', name: 'Roi Gobelin', hp: 900, atk: 55, def: 22, spd: 35, xp: 200, gold: 350, icon: '👑', color: '#eab308', boss: true },
   { id: 'boss2', name: 'Seigneur Orc', hp: 1600, atk: 75, def: 32, spd: 30, xp: 350, gold: 600, icon: '⚔️', color: '#16a34a', boss: true },

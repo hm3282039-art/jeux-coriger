@@ -86,6 +86,7 @@ export interface EnemyDef {
   gold: number
   icon: string
   color: string
+  img?: string
   boss?: boolean
 }
 

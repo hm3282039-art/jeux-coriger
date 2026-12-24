@@ -1,6 +1,6 @@
 // ============================================================
-// Interface — hub immersif (fond fantasy + nav orné en bas)
-// Rendu vanilla TS (templates + délégation d'événements)
+// Interface — hub immersif refait de zéro (style photo référence)
+// Fond pixel art plein écran + nav ornée + panneaux propres
 // ============================================================
 import type { GameState, CombatState, Tab, Combatant } from '../core/types'
 import { heroDef } from '../data/heroes'
@@ -37,14 +37,14 @@ function fmtTime(sec: number): string {
 function hpBar(c: Combatant): string {
   const pct = Math.max(0, (c.hp / c.maxHp) * 100)
   const color = pct > 50 ? 'bg-green-400' : pct > 25 ? 'bg-yellow-400' : 'bg-red-400'
-  return `<div class="w-full h-2.5 bg-black/70 rounded-full overflow-hidden border border-white/25">
+  return `<div class="w-full h-2.5 bg-black/80 rounded-full overflow-hidden border border-white/25">
     <div class="hp-bar h-full ${color}" style="width:${pct}%"></div></div>`
 }
 
 function energyBar(c: Combatant): string {
   const pct = Math.max(0, (c.energy / c.maxEnergy) * 100)
   const ready = c.energy >= 100
-  return `<div class="w-full h-1.5 bg-black/70 rounded-full overflow-hidden border border-white/15">
+  return `<div class="w-full h-1.5 bg-black/80 rounded-full overflow-hidden border border-white/15">
     <div class="energy-bar h-full ${ready ? 'bg-yellow-300' : 'bg-sky-400'}" style="width:${pct}%"></div></div>`
 }
 
@@ -55,41 +55,28 @@ function floatersFor(c: CombatState, uidStr: string): string {
     .join('')
 }
 
-function heroCard(c: CombatState, h: Combatant): string {
-  const isAttacker = c.attackerUid === h.uid
-  const isTarget = c.targetUid === h.uid
-  const anim = isAttacker ? 'anim-lunge-right' : isTarget ? 'anim-hit' : ''
-  const dead = !h.alive ? 'anim-dead' : ''
-  const current = c.currentUid === h.uid && c.status === 'fighting' ? 'ring-2 ring-yellow-300 shadow-[0_0_18px_rgba(253,224,71,0.5)]' : ''
+function unitCard(c: CombatState, u: Combatant): string {
+  const isAttacker = c.attackerUid === u.uid
+  const isTarget = c.targetUid === u.uid
+  const anim = isAttacker ? (u.side === 'hero' ? 'anim-lunge-right' : 'anim-lunge-left') : isTarget ? 'anim-hit' : ''
+  const dead = !u.alive ? 'anim-dead' : ''
+  const current = c.currentUid === u.uid && c.status === 'fighting'
+    ? (u.side === 'hero' ? 'ring-2 ring-yellow-300 shadow-[0_0_20px_rgba(253,224,71,0.55)]' : 'ring-2 ring-red-400 shadow-[0_0_20px_rgba(248,113,113,0.55)]')
+    : ''
+  const visual = u.img
+    ? `<img src="${u.img}" class="w-full h-full object-cover" alt="${u.name}" />`
+    : `<div class="w-full h-full flex items-center justify-center text-5xl" style="background:${u.color}26">${u.icon ?? '⚔️'}</div>`
   return `<div class="relative flex flex-col items-center w-24 sm:w-28 ${anim} ${dead}">
-    ${floatersFor(c, h.uid)}
-    <div class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 ${current} anim-bob bg-black/50" style="border-color:${h.color}">
-      ${h.img ? `<img src="${h.img}" class="w-full h-full object-cover" alt="${h.name}" />` : `<div class="w-full h-full flex items-center justify-center text-4xl" style="background:${h.color}33">${h.icon ?? '⚔️'}</div>`}
-      ${!h.alive ? '<div class="absolute inset-0 bg-black/60 flex items-center justify-center text-2xl">💀</div>' : ''}
+    ${floatersFor(c, u.uid)}
+    <div class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 ${current} anim-bob bg-black/60" style="border-color:${u.color}">
+      ${visual}
+      ${u.isBoss ? '<div class="absolute top-0 left-0 right-0 bg-red-600 text-center text-[10px] font-bold py-0.5">BOSS</div>' : ''}
+      ${!u.alive ? '<div class="absolute inset-0 bg-black/65 flex items-center justify-center text-2xl">💀</div>' : ''}
     </div>
-    <div class="mt-1 text-xs font-bold text-center leading-tight drop-shadow">${h.name}</div>
-    <div class="w-full mt-1">${hpBar(h)}</div>
-    <div class="w-full mt-0.5">${energyBar(h)}</div>
-    <div class="text-[10px] text-white/80 mt-0.5 drop-shadow">${Math.max(0, h.hp)} / ${h.maxHp}</div>
-  </div>`
-}
-
-function enemyCard(c: CombatState, e: Combatant): string {
-  const isAttacker = c.attackerUid === e.uid
-  const isTarget = c.targetUid === e.uid
-  const anim = isAttacker ? 'anim-lunge-left' : isTarget ? 'anim-hit' : ''
-  const dead = !e.alive ? 'anim-dead' : ''
-  const current = c.currentUid === e.uid && c.status === 'fighting' ? 'ring-2 ring-red-400 shadow-[0_0_18px_rgba(248,113,113,0.5)]' : ''
-  return `<div class="relative flex flex-col items-center w-24 sm:w-28 ${anim} ${dead}">
-    ${floatersFor(c, e.uid)}
-    <div class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center text-5xl border-2 ${current} anim-bob bg-black/50" style="border-color:${e.color};background:${e.color}26">
-      ${e.icon ?? '👹'}
-      ${e.isBoss ? '<div class="absolute -top-2 -right-2 bg-red-600 text-[10px] font-bold px-1.5 py-0.5 rounded">BOSS</div>' : ''}
-      ${!e.alive ? '<div class="absolute inset-0 bg-black/60 flex items-center justify-center text-2xl rounded-2xl">💀</div>' : ''}
-    </div>
-    <div class="mt-1 text-xs font-bold text-center leading-tight drop-shadow">${e.name}</div>
-    <div class="w-full mt-1">${hpBar(e)}</div>
-    <div class="text-[10px] text-white/80 mt-0.5 drop-shadow">${Math.max(0, e.hp)} / ${e.maxHp}</div>
+    <div class="mt-1 text-xs font-bold text-center leading-tight drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">${u.name}</div>
+    <div class="w-full mt-1">${hpBar(u)}</div>
+    ${u.side === 'hero' ? `<div class="w-full mt-0.5">${energyBar(u)}</div>` : ''}
+    <div class="text-[10px] text-white/85 mt-0.5 drop-shadow">${Math.max(0, u.hp)} / ${u.maxHp}</div>
   </div>`
 }
 
@@ -102,7 +89,7 @@ function combatView(s: GameState, c: CombatState): string {
   let skillButtons = ''
   if (c.waitingForPlayer && current && current.side === 'hero') {
     const def = heroDef(current.defId)
-    skillButtons = `<div class="anim-slide glass rounded-2xl p-3">
+    skillButtons = `<div class="anim-slide panel p-3">
       <div class="text-sm font-bold text-yellow-300 mb-2">Au tour de ${current.name} — choisis un skill :</div>
       <div class="flex flex-wrap gap-2">
         ${def.skills.map(sk => {
@@ -120,43 +107,43 @@ function combatView(s: GameState, c: CombatState): string {
 
   let rewardsBanner = ''
   if (c.status === 'victory' && c.rewards) {
-    rewardsBanner = `<div class="anim-victory bg-gradient-to-r from-yellow-600/85 to-amber-500/85 border border-yellow-300 rounded-2xl p-4 text-center backdrop-blur">
+    rewardsBanner = `<div class="anim-victory bg-gradient-to-r from-yellow-600/90 to-amber-500/90 border border-yellow-300 rounded-2xl p-4 text-center">
       <div class="font-display text-2xl font-extrabold">🏆 VICTOIRE !</div>
       <div class="mt-1 text-sm">+${c.rewards.xp} XP • +${c.rewards.gold} or${c.rewards.items.length ? ' • 🎁 ' + c.rewards.items.map(id => id.startsWith('ART:') ? artifactDef(id.slice(4)).icon + ' ' + artifactDef(id.slice(4)).name : itemDef(id).icon + ' ' + itemDef(id).name).join(', ') : ''}</div>
       <button data-action="next" class="mt-3 px-6 py-2 bg-white text-black font-bold rounded-xl hover:scale-105 transition">Combat suivant →</button>
     </div>`
   } else if (c.status === 'defeat') {
-    rewardsBanner = `<div class="anim-victory bg-gradient-to-r from-red-900/85 to-red-700/85 border border-red-400 rounded-2xl p-4 text-center backdrop-blur">
+    rewardsBanner = `<div class="anim-victory bg-gradient-to-r from-red-900/90 to-red-700/90 border border-red-400 rounded-2xl p-4 text-center">
       <div class="font-display text-2xl font-extrabold">💔 DÉFAITE</div>
       <div class="text-sm opacity-80">Ton équipe est tombée... Améliore tes héros et réessaie !</div>
       <button data-action="next" class="mt-3 px-6 py-2 bg-white text-black font-bold rounded-xl hover:scale-105 transition">Réessayer</button>
     </div>`
   } else if (c.status === 'idle') {
-    rewardsBanner = `<div class="glass rounded-2xl p-4 text-center">
+    rewardsBanner = `<div class="panel p-4 text-center">
       <button data-action="next" class="px-8 py-3 bg-indigo-600 hover:bg-indigo-500 font-bold rounded-xl text-lg transition hover:scale-105">⚔️ Lancer le combat</button>
     </div>`
   }
 
   return `<div class="space-y-4">
-    <div class="glass battle-bg rounded-3xl p-4 sm:p-6 relative overflow-hidden">
+    <div class="panel p-4 sm:p-6">
       <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
         <div>
           <div class="font-display font-extrabold text-lg sm:text-xl drop-shadow">${chapter.name} — Stage ${s.stage}</div>
           <div class="text-xs text-white/70">Chapitre ${chapter.id}/6 • Stage ${inChap}/10 ${c.isBossFight ? '• ⚠️ BOSS' : ''} • Tour ${c.round}</div>
         </div>
         <div class="w-40">
-          <div class="h-2 bg-black/70 rounded-full overflow-hidden border border-white/20"><div class="h-full bg-indigo-400" style="width:${progress}%"></div></div>
+          <div class="h-2 bg-black/80 rounded-full overflow-hidden border border-white/20"><div class="h-full bg-indigo-400" style="width:${progress}%"></div></div>
           <div class="text-[10px] text-white/60 mt-0.5">Progression chapitre</div>
         </div>
       </div>
 
       <div class="flex justify-between items-start gap-2 sm:gap-6">
         <div class="flex flex-wrap gap-2 sm:gap-3 justify-center flex-1">
-          ${c.heroes.map(h => heroCard(c, h)).join('')}
+          ${c.heroes.map(h => unitCard(c, h)).join('')}
         </div>
         <div class="font-display text-2xl font-extrabold text-white/50 self-center drop-shadow">VS</div>
         <div class="flex flex-wrap gap-2 sm:gap-3 justify-center flex-1">
-          ${c.enemies.length ? c.enemies.map(e => enemyCard(c, e)).join('') : '<div class="text-white/60 text-sm">En attente...</div>'}
+          ${c.enemies.length ? c.enemies.map(e => unitCard(c, e)).join('') : '<div class="text-white/60 text-sm">En attente...</div>'}
         </div>
       </div>
 
@@ -172,7 +159,7 @@ function combatView(s: GameState, c: CombatState): string {
     ${skillButtons}
     ${rewardsBanner}
 
-    <div class="glass-soft rounded-2xl p-3 max-h-40 overflow-y-auto">
+    <div class="panel-soft p-3 max-h-40 overflow-y-auto">
       <div class="text-xs font-bold text-white/60 mb-1">JOURNAL DE COMBAT</div>
       ${c.log.slice(-8).map(l => `<div class="text-xs text-white/85 py-0.5">${l}</div>`).join('') || '<div class="text-xs text-white/40">En attente de combat...</div>'}
     </div>
@@ -192,7 +179,7 @@ function heroesView(s: GameState): string {
         const xpNeed = heroXpFor(h.level)
         const cost = heroLevelCost(h.level)
         const canLevel = s.gold >= cost
-        return `<div class="anim-slide glass rounded-3xl overflow-hidden" style="border-color:${def.color}66">
+        return `<div class="anim-slide panel overflow-hidden" style="border-color:${def.color}66">
           <div class="relative h-44">
             <img src="${def.img}" class="w-full h-full object-cover object-top" alt="${def.name}" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent"></div>
@@ -241,7 +228,7 @@ function equipView(s: GameState, ui: UIState): string {
   return `<div class="space-y-4">
     <h2 class="font-display text-2xl font-extrabold drop-shadow">🎒 Équipement</h2>
 
-    <div class="glass rounded-2xl p-4">
+    <div class="panel p-4">
       <div class="flex items-center gap-3 flex-wrap">
         <img src="${selDef.img}" class="w-16 h-16 rounded-xl object-cover border-2" style="border-color:${selDef.color}" alt="${selDef.name}" />
         <div>
@@ -286,14 +273,14 @@ function equipView(s: GameState, ui: UIState): string {
 
     <div>
       <div class="text-sm font-bold text-white/80 mb-2">Inventaire (${s.inventory.length} objets)</div>
-      ${s.inventory.length === 0 ? '<div class="glass-soft rounded-2xl p-6 text-center text-white/50 text-sm">Aucun objet. Gagne des équipements en combattant !</div>' : `
+      ${s.inventory.length === 0 ? '<div class="panel-soft p-6 text-center text-white/50 text-sm">Aucun objet. Gagne des équipements en combattant !</div>' : `
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         ${s.inventory.map(inst => {
           const d = itemDef(inst.defId)
           const cost = upgradeCost(inst.level, d.rarity)
           const equipped = Object.values(sel.equipped).includes(inst.uid)
           const equippedElsewhere = s.heroes.some(h => h.defId !== sel.defId && Object.values(h.equipped).includes(inst.uid))
-          return `<div class="glass-soft border rounded-2xl p-3" style="border-color:${RARITY_COLOR[d.rarity]}55">
+          return `<div class="panel-soft border p-3" style="border-color:${RARITY_COLOR[d.rarity]}55">
             <div class="flex items-start gap-3">
               <div class="text-4xl">${d.icon}</div>
               <div class="flex-1">
@@ -320,7 +307,7 @@ function gachaView(s: GameState, ui: UIState): string {
   const canTen = s.gems >= TEN_COST
   return `<div class="space-y-4">
     <h2 class="font-display text-2xl font-extrabold drop-shadow">🔮 Invocation</h2>
-    <div class="glass rounded-3xl p-6 text-center">
+    <div class="panel p-6 text-center">
       <div class="text-5xl mb-2">🔮</div>
       <div class="font-display text-xl font-extrabold">Invoque de nouveaux héros !</div>
       <div class="text-sm text-white/70 mt-1">Taux : Rare 60% • Épique 30% • Légendaire 8% • Mythique 2%<br/>Doublons → +120 XP et +30 gemmes</div>
@@ -384,7 +371,7 @@ export function renderApp(s: GameState, c: CombatState, ui: UIState): string {
   else body = gachaView(s, ui)
 
   const offlineModal = ui.showOffline ? `<div class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-    <div class="anim-victory glass rounded-3xl p-6 max-w-sm w-full text-center">
+    <div class="anim-victory panel p-6 max-w-sm w-full text-center">
       <div class="text-4xl mb-2">🌙</div>
       <div class="font-display text-xl font-extrabold">Gains hors-ligne !</div>
       <div class="text-sm text-white/70 mt-2">Pendant ton absence (${fmtTime(ui.showOffline.seconds)}) :</div>
@@ -397,7 +384,7 @@ export function renderApp(s: GameState, c: CombatState, ui: UIState): string {
   </div>` : ''
 
   const helpModal = ui.showHelp ? `<div class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-    <div class="anim-slide glass rounded-3xl p-6 max-w-md w-full">
+    <div class="anim-slide panel p-6 max-w-md w-full">
       <div class="font-display text-xl font-extrabold mb-3">📖 Comment jouer</div>
       <div class="text-sm space-y-2 text-white/85">
         <p>⚔️ <b>Campagne</b> : ton équipe combat en tour par tour. En mode <b>AUTO</b>, ça farm tout seul (idle). En mode <b>MANUEL</b>, tu choisis chaque skill.</p>
@@ -417,27 +404,27 @@ export function renderApp(s: GameState, c: CombatState, ui: UIState): string {
 
     <header class="sticky top-0 z-40">
       <div class="max-w-6xl mx-auto px-3 py-2 flex items-center gap-3 flex-wrap">
-        <div class="font-display font-extrabold text-lg sm:text-xl tracking-wide drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">AETHERIA <span class="text-indigo-300">IDLE</span></div>
-        <div class="flex items-center gap-2 bg-black/60 backdrop-blur rounded-full px-3 py-1 border border-white/20">
+        <div class="font-display font-extrabold text-lg sm:text-xl tracking-wide drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">AETHERIA <span class="text-indigo-300">IDLE</span></div>
+        <div class="flex items-center gap-2 bg-black/70 backdrop-blur rounded-full px-3 py-1 border border-white/20">
           <span class="text-xs font-bold">Nv ${s.playerLevel}</span>
           <div class="w-24 h-2 bg-white/15 rounded-full overflow-hidden"><div class="h-full bg-sky-400" style="width:${Math.min(100, (s.playerXp / xpNeed) * 100)}%"></div></div>
         </div>
         <div class="flex items-center gap-2 ml-auto">
-          <span class="bg-black/60 backdrop-blur rounded-full px-3 py-1 text-sm font-bold border border-amber-400/40">🪙 ${fmt(s.gold)}</span>
-          <span class="bg-black/60 backdrop-blur rounded-full px-3 py-1 text-sm font-bold border border-sky-400/40">💎 ${fmt(s.gems)}</span>
-          <span class="hidden sm:inline bg-black/60 backdrop-blur rounded-full px-3 py-1 text-sm font-bold border border-pink-400/40">📍 Stage ${s.stage}</span>
-          <button data-action="help" class="w-8 h-8 rounded-full bg-black/60 backdrop-blur border border-white/30 hover:bg-black/80 font-bold">?</button>
+          <span class="res-pill">🪙 ${fmt(s.gold)}</span>
+          <span class="res-pill">💎 ${fmt(s.gems)}</span>
+          <span class="hidden sm:inline-flex res-pill">📍 Stage ${s.stage}</span>
+          <button data-action="help" class="w-8 h-8 rounded-full bg-black/70 backdrop-blur border border-white/30 hover:bg-black/90 font-bold">?</button>
         </div>
       </div>
     </header>
 
     <main class="max-w-6xl mx-auto px-3 pt-2 pb-32">${body}</main>
 
-    <nav class="fixed bottom-0 left-0 right-0 z-40 pb-3 pt-6 bg-gradient-to-t from-black/80 via-black/50 to-transparent">
+    <nav class="fixed bottom-0 left-0 right-0 z-40 pb-3 pt-8 bg-gradient-to-t from-black/85 via-black/50 to-transparent">
       <div class="max-w-3xl mx-auto px-3 flex justify-center gap-2 sm:gap-3 flex-wrap">
         ${tabs.map(t => `<button data-action="tab" data-tab="${t.id}" class="nav-btn ${ui.tab === t.id ? 'active' : ''}">${t.label}<span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span></button>`).join('')}
       </div>
-      <div class="text-center text-[10px] text-white/40 mt-2">AETHERIA IDLE — ${chapter.name} • ${s.totalKills} ennemis vaincus • Sauvegarde auto</div>
+      <div class="text-center text-[10px] text-white/45 mt-2">AETHERIA IDLE — ${chapter.name} • ${s.totalKills} ennemis vaincus • Sauvegarde auto</div>
     </nav>
 
     ${offlineModal}

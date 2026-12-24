@@ -62,7 +62,7 @@ export function startCombat(s: GameState, c: CombatState) {
     const hp = Math.round(d.hp * scale)
     return {
       uid: 'e-' + i + '-' + id, name: d.name, side: 'enemy' as const, defId: id,
-      element: null, img: null, color: d.color, icon: d.icon,
+      element: null, img: d.img ?? null, color: d.color, icon: d.icon,
       hp, maxHp: hp, atk: Math.round(d.atk * scale), def: Math.round(d.def * scale),
       spd: d.spd, crit: 10, energy: 0, maxEnergy: 100, alive: true,
       cooldowns: {}, isBoss: d.boss,
