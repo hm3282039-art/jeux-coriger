@@ -412,7 +412,8 @@ export function renderApp(s: GameState, c: CombatState, ui: UIState): string {
   </div>` : ''
 
   return `<div class="min-h-screen relative">
-    <div class="hub-bg"></div>
+    <img src="/images/hub-bg.jpg" class="hub-bg-img" alt="" />
+    <div class="hub-bg-veil"></div>
 
     <header class="sticky top-0 z-40">
       <div class="max-w-6xl mx-auto px-3 py-2 flex items-center gap-3 flex-wrap">
