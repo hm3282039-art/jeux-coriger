@@ -14,8 +14,10 @@ export type RtpBasis =
   | 'exact'
   /** Dépend du joueur : on affiche une fourchette documentée (blackjack). */
   | 'strategy-dependent'
-  /** Estimation par simulation (tables futures). */
-  | 'measured';
+  /** Estimation par simulation. */
+  | 'measured'
+  /** Fixé par construction : le multiplicateur est dérivé d'une marge connue (mines, crash). */
+  | 'constructed';
 
 /** Résultat d'un tour, dans un vocabulaire commun à toutes les tables. */
 export interface RoundOutcome {
@@ -51,9 +53,22 @@ export interface GameDescriptor {
   readonly rtpBasis: RtpBasis;
   /** Phrase lisible qui remplace le chiffre quand il n'y a pas de RTP exact. */
   readonly rtpNote: string;
-  /** Emoji/glyphes du carton de lobby, dessinés en CSS. */
+  /** Glyphes du carton de lobby (aucun asset). */
   readonly glyph: string;
+  /** Regroupe les tables dans le hall : grandes tables, mini-jeux, paris. */
+  readonly family: GameFamily;
+  /** Trois à six phrases qui expliquent comment on joue, affichées dans la modale « Comment jouer ». */
+  readonly howToPlay: readonly string[];
 }
+
+/** Familles de jeux du hall. */
+export type GameFamily = 'tables' | 'mini' | 'paris';
+
+export const FAMILY_LABELS: Record<GameFamily, string> = {
+  tables: 'Les grandes tables',
+  mini: 'Mini-jeux',
+  paris: 'Paris sportifs fictifs',
+};
 
 /** Mise proposée par défaut : le plus petit palier que le solde autorise. */
 export function defaultStake(limits: BetLimits, balance: Chips): Chips {

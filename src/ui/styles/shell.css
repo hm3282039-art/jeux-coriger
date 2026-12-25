@@ -727,3 +727,53 @@
     justify-content: flex-start;
   }
 }
+
+/* ------------------------------------------------------------------
+   Hall groupé par famille : grandes tables, mini-jeux, murs de paris.
+------------------------------------------------------------------ */
+
+.family {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-6);
+}
+
+.family .section__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.family .section__title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(201, 162, 75, 0.5), transparent);
+}
+
+.card-game__how {
+  margin: var(--sp-2) 0;
+  font-size: 0.82rem;
+  color: var(--texte-doux);
+}
+
+.card-game__how-title {
+  cursor: pointer;
+  color: var(--or);
+  list-style: none;
+}
+
+.card-game__how-title::before {
+  content: '＋ ';
+}
+
+.card-game__how[open] .card-game__how-title::before {
+  content: '− ';
+}
+
+.card-game__how-list {
+  margin: var(--sp-2) 0 0;
+  padding-left: var(--sp-4);
+  display: grid;
+  gap: var(--sp-1);
+}

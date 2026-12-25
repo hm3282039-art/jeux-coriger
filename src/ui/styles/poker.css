@@ -1,0 +1,196 @@
+/* ------------------------------------------------------------------
+   Le Comptoir Poker — paytable et main cliquable.
+------------------------------------------------------------------ */
+
+.table--poker .paytable {
+  margin: var(--sp-4) 0;
+  padding: var(--sp-4);
+  border-radius: var(--r-m);
+  background: linear-gradient(180deg, rgba(201, 162, 75, 0.14), transparent);
+  box-shadow: var(--liseres);
+}
+
+.paytable__title {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  color: var(--or-clair);
+  margin-bottom: var(--sp-3);
+}
+
+.paytable__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--sp-1) var(--sp-4);
+}
+
+.paytable__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-s);
+  font-size: 0.85rem;
+  color: var(--texte-doux);
+}
+
+.paytable__line.is-won {
+  background: rgba(201, 162, 75, 0.2);
+  color: var(--creme);
+  box-shadow: inset 0 0 0 1px var(--or);
+}
+
+.paytable__value {
+  font-family: var(--font-num);
+  color: var(--or);
+  font-weight: 700;
+}
+
+/* --- main --- */
+
+.felt--poker {
+  display: grid;
+  gap: var(--sp-4);
+  justify-items: center;
+}
+
+.poker__hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  justify-content: center;
+}
+
+.poker__slot {
+  --largeur-carte: 92px;
+  display: grid;
+  gap: var(--sp-1);
+  justify-items: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  color: inherit;
+}
+
+.poker__slot:disabled,
+.poker__slot[aria-pressed='false']:not(.is-held) {
+  cursor: pointer;
+}
+
+.poker__slot--empty {
+  width: var(--largeur-carte);
+  height: 128px;
+  border: 1px dashed rgba(201, 162, 75, 0.28);
+  border-radius: var(--r-m);
+}
+
+.poker__face {
+  position: relative;
+  width: var(--largeur-carte);
+  height: 128px;
+  padding: var(--sp-2);
+  border-radius: var(--r-m);
+  background: linear-gradient(160deg, #fffaf0, var(--creme-teinte));
+  box-shadow: var(--ombre-m);
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.poker__slot.is-held .poker__face {
+  transform: translateY(-12px);
+  box-shadow:
+    var(--ombre-l),
+    inset 0 0 0 2px var(--or);
+}
+
+.poker__corner {
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+}
+
+.poker__rank {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.poker__glyph {
+  font-size: 0.9rem;
+}
+
+.poker__big {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font-size: 1.7rem;
+  opacity: 0.85;
+}
+
+.poker__face.is-red {
+  color: var(--sang);
+}
+
+.poker__face.is-black {
+  color: #16110f;
+}
+
+.poker__flag {
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-faint);
+}
+
+.poker__slot.is-held .poker__flag {
+  color: var(--or);
+}
+
+.poker__keep {
+  font-family: var(--font-num);
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+  min-height: 1.2em;
+}
+
+.stats--poker {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 700px) {
+  .poker__slot {
+    --largeur-carte: 66px;
+  }
+
+  .poker__face {
+    height: 96px;
+  }
+}
+
+.table--poker {
+  grid-template-areas:
+    'head side'
+    'paytable side'
+    'felt side'
+    'console side';
+}
+
+.paytable {
+  grid-area: paytable;
+}
+
+@media (max-width: 980px) {
+  .table--poker {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'paytable'
+      'felt'
+      'console'
+      'side';
+  }
+}

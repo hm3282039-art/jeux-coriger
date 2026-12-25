@@ -171,8 +171,24 @@ describe('vue Hall', () => {
     document.body.appendChild(view.node);
 
     expect(view.node.querySelectorAll('.card-game')).toHaveLength(catalog.entries.length);
+
+    // Le hall est groupé par famille : « tables » d'abord, donc la première carte est le blackjack.
+    const families = [...view.node.querySelectorAll('.family .section__title')].map(
+      (node) => node.textContent,
+    );
+    expect(families).toEqual(['Les grandes tables', 'Mini-jeux', 'Paris sportifs fictifs']);
+    expect(view.node.querySelectorAll('.card-game__how')).toHaveLength(catalog.entries.length);
+
     click(view.node.querySelector('.card-game__cta'));
-    expect(seen).toEqual(['slots']);
+    expect(seen).toEqual(['blackjack']);
+
+    // Un clic sur n'importe quelle carte mène bien à sa table.
+    const cards = [...view.node.querySelectorAll<HTMLElement>('.card-game')];
+    click(cards[6]?.querySelector('.card-game__cta'));
+    expect(seen).toEqual(['blackjack', 'betting']);
+    expect(
+      cards.map((card) => card.querySelector('.card-game__cta')?.getAttribute('aria-label')),
+    ).toContain('S’asseoir · Le Comptoir Poker');
 
     view.destroy();
   });

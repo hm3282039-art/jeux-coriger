@@ -363,6 +363,8 @@ export class BlackjackView implements View {
   }
 
   destroy(): void {
+    // La main en cours se solde ici : changer d'écran n'annule pas une donne, et n'emporte pas la mise.
+    this.controller.finish();
     for (const row of this.handRows.values()) row.clear();
     this.handRows.clear();
     clear(this.handsHost);

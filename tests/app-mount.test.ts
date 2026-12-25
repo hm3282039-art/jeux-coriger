@@ -33,7 +33,19 @@ describe('application', () => {
 
     expect(root.querySelector('.topbar')).not.toBeNull();
     expect(root.querySelector('.brand__name')?.textContent).toBe('Lucky Mirage');
-    expect(root.querySelectorAll('.nav__link')).toHaveLength(3);
+    // Hall + sept tables : le menu suit le catalogue, et le test le vérifie.
+    expect(root.querySelectorAll('.nav__link')).toHaveLength(
+      1 + app.devtools.catalog.entries.length,
+    );
+    expect(app.devtools.catalog.entries.map((entry) => entry.kind)).toEqual([
+      'slots',
+      'blackjack',
+      'roulette',
+      'video-poker',
+      'mines',
+      'crash',
+      'betting',
+    ]);
     expect(root.querySelector('.lobby')).not.toBeNull();
     expect(root.querySelector('.hud__amount')?.textContent).toBe('1\u00a0000');
     expect(root.querySelector('.foot__line')?.textContent).toContain('Aucun argent réel');

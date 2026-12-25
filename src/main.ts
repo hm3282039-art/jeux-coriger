@@ -3,6 +3,10 @@ import './ui/styles/base.css';
 import './ui/styles/shell.css';
 import './ui/styles/slots.css';
 import './ui/styles/blackjack.css';
+import './ui/styles/roulette.css';
+import './ui/styles/poker.css';
+import './ui/styles/mini.css';
+import './ui/styles/betting.css';
 
 import { App } from './ui/app';
 import type { CasinoSession } from './core/session/casino-session';

@@ -1,0 +1,424 @@
+/* ------------------------------------------------------------------
+   La Roue Mirage — tapis, roue, historique.
+   Le tapis est un quadrillage de 12 colonnes × 3 rangées + le zéro,
+   comme un vrai feutre. Toutes les tailles viennent des jetons.
+------------------------------------------------------------------ */
+
+.table--roulette .roulette-grid,
+.table--roulette .roulette-layout {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.roulette-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* --- roue --- */
+
+.wheel-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: var(--sp-4);
+  background: radial-gradient(circle at 50% 40%, var(--feutre-clair), var(--feutre-sombre) 70%);
+  border-radius: var(--r-l);
+  box-shadow: var(--ombre-m), var(--liseres);
+}
+
+.wheel-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 190px;
+  height: 190px;
+}
+
+.wheel,
+.wheel__rim {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.wheel {
+  background: conic-gradient(from -90deg, var(--sang) 0 5%, var(--noir-laque) 5% 10%);
+  box-shadow:
+    inset 0 0 0 6px var(--or-fonce),
+    var(--ombre-l);
+  animation: roue 22s linear infinite;
+}
+
+.wheel__notch {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 4px;
+  height: 18px;
+  margin-left: -2px;
+  border-radius: 2px;
+  transform-origin: 2px 89px;
+  transform: rotate(var(--angle));
+}
+
+.wheel__notch--red {
+  background: var(--sang-clair);
+}
+
+.wheel__notch--black {
+  background: #101010;
+}
+
+.wheel__notch--zero {
+  background: var(--jade);
+}
+
+.wheel__hub {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, var(--or-clair), var(--or-fonce));
+  box-shadow: var(--ombre-m);
+  transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wheel__pocket {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  color: var(--creme);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+.wheel__pocket[data-color='red'] {
+  color: var(--sang-clair);
+}
+
+.wheel__pocket[data-color='black'] {
+  color: var(--creme-teinte);
+}
+
+.wheel__pocket[data-color='zero'] {
+  color: var(--jade);
+}
+
+@keyframes roue {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wheel {
+    animation: none;
+  }
+}
+
+/* --- historique --- */
+
+.wheel-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  max-width: 380px;
+}
+
+.wheel-strip__empty {
+  color: var(--texte-faint);
+  font-size: 0.85rem;
+}
+
+.strip__dot {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-family: var(--font-num);
+  font-size: 0.8rem;
+  color: var(--creme);
+  box-shadow: var(--ombre-s);
+}
+
+.strip__dot--red {
+  background: var(--sang);
+}
+
+.strip__dot--black {
+  background: #14100e;
+}
+
+.strip__dot--zero {
+  background: var(--jade);
+}
+
+/* --- tapis --- */
+
+.felt--roulette {
+  margin-top: var(--sp-4);
+  padding: var(--sp-4);
+}
+
+.roulette-layout {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 96px;
+  grid-template-rows: repeat(3, auto) auto;
+  gap: var(--sp-1);
+  align-items: stretch;
+}
+
+.roulette__numbers {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  display: grid;
+  gap: var(--sp-1);
+  grid-template-rows: repeat(3, 1fr);
+}
+
+.roulette__row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--sp-1);
+}
+
+.roulette__cell,
+.roulette__chance,
+.roulette__dozen,
+.roulette__column {
+  position: relative;
+  border: 1px solid rgba(201, 162, 75, 0.3);
+  border-radius: var(--r-s);
+  color: var(--creme);
+  font-family: var(--font-num);
+  font-size: 0.85rem;
+  padding: var(--sp-2) var(--sp-1);
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.roulette__cell:hover,
+.roulette__chance:hover,
+.roulette__dozen:hover,
+.roulette__column:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.roulette__cell--red {
+  background: linear-gradient(180deg, var(--sang), #7d221c);
+}
+
+.roulette__cell--black {
+  background: linear-gradient(180deg, #241d1a, #0d0a09);
+}
+
+.roulette__cell--zero,
+.strip__dot--zero {
+  grid-row: 1 / span 3;
+}
+
+.roulette__cell--zero {
+  grid-column: 1;
+  background: linear-gradient(180deg, var(--jade), #14512f);
+}
+
+.roulette__chance--red {
+  background: var(--sang);
+}
+
+.roulette__chance--black {
+  background: #14100e;
+}
+
+.roulette__outside {
+  grid-column: 2;
+  grid-row: 4;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--sp-1);
+}
+
+.roulette__dozens {
+  grid-column: 2;
+  grid-row: 5;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-1);
+}
+
+.roulette__columns {
+  grid-column: 3;
+  grid-row: 1 / span 3;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  gap: var(--sp-1);
+}
+
+.roulette__column {
+  writing-mode: horizontal-tb;
+  font-size: 0.75rem;
+}
+
+/* --- pile de jetons sur la case --- */
+
+.roulette__cell.is-staked,
+.roulette__chance.is-staked,
+.roulette__dozen.is-staked,
+.roulette__column.is-staked {
+  box-shadow:
+    inset 0 0 0 2px var(--or),
+    0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+.roulette__cell.is-staked::after,
+.roulette__chance.is-staked::after,
+.roulette__dozen.is-staked::after,
+.roulette__column.is-staked::after {
+  content: attr(data-stake);
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 1px 4px;
+  border-radius: var(--r-rond);
+  background: var(--or);
+  color: var(--noir-laque);
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+/* --- bulletin --- */
+
+.slip {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border-radius: var(--r-m);
+  background: var(--ardoise);
+  box-shadow: var(--liseres);
+}
+
+.slip__title {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  margin: 0 0 var(--sp-2);
+}
+
+.slip__empty {
+  color: var(--texte-faint);
+  font-size: 0.85rem;
+}
+
+.slip__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.slip__line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 0.85rem;
+}
+
+.slip__label {
+  flex: 1;
+}
+
+.slip__amount {
+  font-family: var(--font-num);
+  color: var(--or-clair);
+}
+
+.slip__remove {
+  border: 0;
+  background: transparent;
+  color: var(--texte-faint);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.slip__remove:hover {
+  color: var(--sang-clair);
+}
+
+.slip__total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--sp-2);
+  border-top: 1px solid rgba(201, 162, 75, 0.24);
+  font-size: 0.9rem;
+}
+
+.slip__total-value {
+  font-family: var(--font-num);
+  color: var(--or);
+}
+
+.stats--roulette {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .roulette-layout {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  .roulette__columns {
+    grid-column: 2;
+    grid-row: auto;
+    grid-template-rows: none;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .roulette__outside {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .roulette__cell {
+    font-size: 0.7rem;
+  }
+}
+
+/* --- placement dans la grille ------------------------------------------
+   `.table` est une grille à aires nommées. Sans zone déclarée, un bloc se
+   retrouve auto-placé : on donne les nôtres, comme slots.css et blackjack.css.
+-------------------------------------------------------------------------- */
+
+.table--roulette {
+  grid-template-areas:
+    'head side'
+    'machine side'
+    'console side';
+}
+
+.roulette-grid {
+  grid-area: machine;
+  display: grid;
+  gap: var(--sp-3);
+  align-content: start;
+}
+
+.felt--roulette .felt__table {
+  display: grid;
+  gap: var(--sp-3);
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .table--roulette {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'machine'
+      'console'
+      'side';
+  }
+}

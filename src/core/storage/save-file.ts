@@ -174,6 +174,7 @@ function asTransactions(value: unknown): Transaction[] {
       balanceAfter,
       gameId: typeof candidate['gameId'] === 'string' ? candidate['gameId'] : null,
       label: typeof candidate['label'] === 'string' ? candidate['label'] : '',
+      system: asBoolean(candidate['system']) ?? false,
     });
   }
   return out;

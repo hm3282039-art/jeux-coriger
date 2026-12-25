@@ -1,0 +1,360 @@
+/* ------------------------------------------------------------------
+   Mini-jeux : Champ de Mines et L'Aviateur.
+------------------------------------------------------------------ */
+
+/* --- sélecteur de bombes --- */
+
+.mine-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-4) 0;
+}
+
+.mine-picker__label {
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-doux);
+}
+
+.mine-picker__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.mine-option {
+  min-width: 46px;
+  padding: var(--sp-2);
+  border-radius: var(--r-s);
+  border: 1px solid rgba(201, 162, 75, 0.28);
+  background: var(--ardoise);
+  color: var(--creme);
+  font-family: var(--font-num);
+  cursor: pointer;
+}
+
+.mine-option.is-selected {
+  background: var(--or);
+  color: var(--noir-laque);
+  font-weight: 700;
+  border-color: var(--or-clair);
+}
+
+.mine-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* --- grille --- */
+
+.felt--mines {
+  display: grid;
+  gap: var(--sp-4);
+  justify-items: center;
+}
+
+.mines__board {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: stretch;
+  width: min(100%, 420px);
+}
+
+.mines__grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--sp-2);
+}
+
+.mine {
+  aspect-ratio: 1;
+  border-radius: var(--r-m);
+  border: 1px solid rgba(201, 162, 75, 0.22);
+  background: linear-gradient(160deg, var(--feutre-clair), var(--feutre-sombre));
+  color: var(--creme);
+  font-size: 1.4rem;
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    background 160ms ease;
+}
+
+.mine:disabled {
+  cursor: default;
+}
+
+.mine[data-state='hidden']:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ombre-m);
+}
+
+.mine[data-state='safe'] {
+  background: radial-gradient(circle at 40% 35%, rgba(201, 162, 75, 0.5), rgba(63, 156, 109, 0.35));
+  color: var(--or-clair);
+  animation: eclat 260ms ease-out;
+}
+
+.mine[data-state='uncovered-mine'] {
+  background: radial-gradient(circle at 40% 35%, var(--sang-clair), var(--sang));
+  color: var(--creme);
+}
+
+@keyframes eclat {
+  from {
+    transform: scale(0.86);
+    opacity: 0.4;
+  }
+}
+
+.mines__current {
+  font-family: var(--font-num);
+  font-size: 0.85rem;
+  color: var(--or-clair);
+  min-height: 1.3em;
+  text-align: center;
+}
+
+/* ---échelle des paliers --- */
+
+.ladder {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border-radius: var(--r-m);
+  background: var(--ardoise);
+  box-shadow: var(--liseres);
+}
+
+.ladder__title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.ladder__rows {
+  display: grid;
+  gap: 2px;
+}
+
+.ladder__row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: var(--sp-3);
+  padding: 3px var(--sp-2);
+  border-radius: var(--r-s);
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+.ladder__row.is-current {
+  background: rgba(201, 162, 75, 0.18);
+  color: var(--creme);
+}
+
+.ladder__value {
+  font-family: var(--font-num);
+  color: var(--or);
+}
+
+.ladder__rtp {
+  font-family: var(--font-num);
+  color: var(--texte-faint);
+}
+
+.ladder__note,
+.stats--mines + .sheet__note {
+  font-size: 0.78rem;
+  color: var(--texte-faint);
+}
+
+/* --- L'Aviateur --- */
+
+.felt--crash {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.crash__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 260px;
+  border-radius: var(--r-l);
+  background:
+    radial-gradient(circle at 20% 90%, rgba(90, 169, 201, 0.22), transparent 60%),
+    linear-gradient(180deg, #04121c, #071b25);
+  box-shadow: var(--ombre-m), var(--liseres);
+  overflow: hidden;
+}
+
+.crash__chart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.crash__grid path,
+.crash__grid {
+  stroke: rgba(246, 236, 214, 0.1);
+  fill: none;
+  stroke-width: 0.4;
+}
+
+.crash__line {
+  fill: none;
+  stroke: var(--or);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(201, 162, 75, 0.6));
+  transition: stroke 120ms linear;
+}
+
+.crash__line.is-crashed {
+  stroke: var(--sang-clair);
+  filter: drop-shadow(0 0 8px rgba(224, 112, 95, 0.7));
+}
+
+.crash__readout {
+  position: relative;
+  display: grid;
+  gap: var(--sp-1);
+  justify-items: center;
+  text-align: center;
+}
+
+.crash__value {
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 9vw, 4.6rem);
+  color: var(--creme);
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.6);
+}
+
+.crash__value[data-phase='landed'] {
+  color: var(--sang-clair);
+}
+
+.crash__hint {
+  font-size: 0.8rem;
+  color: var(--texte-doux);
+}
+
+.crash__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.target {
+  position: relative;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-s);
+  border: 1px solid rgba(201, 162, 75, 0.28);
+  background: var(--ardoise);
+  color: var(--creme);
+  font-family: var(--font-num);
+  cursor: pointer;
+}
+
+.target::after {
+  content: attr(data-chance);
+  display: block;
+  font-size: 0.62rem;
+  color: var(--texte-faint);
+}
+
+.target.is-selected {
+  background: var(--or);
+  color: var(--noir-laque);
+  border-color: var(--or-clair);
+}
+
+.target.is-selected::after {
+  color: rgba(6, 21, 15, 0.7);
+}
+
+.crash__history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.crash__history-empty {
+  font-size: 0.8rem;
+  color: var(--texte-faint);
+}
+
+.crash__chip {
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-rond);
+  font-family: var(--font-num);
+  font-size: 0.75rem;
+  background: var(--ardoise);
+  color: var(--creme-teinte);
+}
+
+.crash__chip.is-low {
+  color: var(--sang-clair);
+}
+
+.crash__chip.is-high {
+  color: var(--or);
+}
+
+.stats--crash {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mine[data-state='safe'] {
+    animation: none;
+  }
+}
+
+/* --- placement dans la grille ------------------------------------------
+   `.table` est une grille à deux colonnes et à aires nommées. Sans zone
+   déclarée, un bloc serait auto-placé : on donne donc la sienne à chaque
+   table, comme l'ont déjà fait slots.css et blackjack.css.
+-------------------------------------------------------------------------- */
+
+.table--crash {
+  grid-template-areas:
+    'head side'
+    'felt side'
+    'console side';
+}
+
+/* Mines ajoute une rangée au-dessus du plateau : le sélecteur de bombes. */
+.table--mines {
+  grid-template-areas:
+    'head side'
+    'machine side'
+    'felt side'
+    'console side';
+}
+
+.mine-picker {
+  grid-area: machine;
+}
+
+@media (max-width: 980px) {
+  .table--mines,
+  .table--crash {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'machine'
+      'felt'
+      'console'
+      'side';
+  }
+}

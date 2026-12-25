@@ -12,6 +12,11 @@ import { SoundEngine } from './audio/sound-engine';
 import { LobbyView } from './views/lobby-view';
 import { SlotsView } from './views/slots-view';
 import { BlackjackView } from './views/blackjack-view';
+import { RouletteView } from './views/roulette-view';
+import { VideoPokerView } from './views/video-poker-view';
+import { MinesView } from './views/mines-view';
+import { CrashView } from './views/crash-view';
+import { BettingView } from './views/betting-view';
 import { currentScreen, goTo, onScreenChange, SCREEN_LABELS, type Screen } from './router';
 import type { View } from './views/view';
 
@@ -143,9 +148,8 @@ export class App {
 
     const previous = this.views.get(this.screen);
     if (previous !== undefined && screen !== this.screen) {
-      // Un blackjack en cours se solde avant de partir : pas de mise en suspens, pas de fugue.
-      const table = this.catalog.find('blackjack');
-      if (table?.kind === 'blackjack') table.controller.finish();
+      // Quitter une table la solde : main en cours jouée, tapis remboursé, vol coupé.
+      // C'est `View.destroy()` qui porte cette règle, table par table.
       previous.destroy();
       previous.node.remove();
       this.views.delete(this.screen);
@@ -176,6 +180,31 @@ export class App {
         const entry = this.catalog.find('blackjack');
         if (entry?.kind !== 'blackjack') throw new Error('Table blackjack absente du catalogue.');
         return new BlackjackView(entry.controller, this.session, this.events);
+      }
+      case 'roulette': {
+        const entry = this.catalog.find('roulette');
+        if (entry?.kind !== 'roulette') throw new Error('Table roulette absente du catalogue.');
+        return new RouletteView(entry.controller, this.session, this.events);
+      }
+      case 'video-poker': {
+        const entry = this.catalog.find('video-poker');
+        if (entry?.kind !== 'video-poker') throw new Error('Table poker absente du catalogue.');
+        return new VideoPokerView(entry.controller, this.session, this.events);
+      }
+      case 'mines': {
+        const entry = this.catalog.find('mines');
+        if (entry?.kind !== 'mines') throw new Error('Table mines absente du catalogue.');
+        return new MinesView(entry.controller, this.session, this.events);
+      }
+      case 'crash': {
+        const entry = this.catalog.find('crash');
+        if (entry?.kind !== 'crash') throw new Error('Table crash absente du catalogue.');
+        return new CrashView(entry.controller, this.session, this.events);
+      }
+      case 'betting': {
+        const entry = this.catalog.find('betting');
+        if (entry?.kind !== 'betting') throw new Error('Mur de paris absent du catalogue.');
+        return new BettingView(entry.controller, this.session, this.events);
       }
     }
   }

@@ -95,10 +95,82 @@ pendant la phase `player`, et un bouton le fait taire.
 d'un sabot a un compte Hi-Lo nul, le compte des cartes sorties est exactement l'opposé de celui des
 cartes restantes. Le module `deck.ts` l'explique et s'en sert.
 
+## La Roue Mirage (roulette européenne)
+
+37 cases, un seul zéro. Neuf familles de paris : plein (35:1), chances simples (1:1), douzaines et
+colonnes (2:1). Chaque famille couvre un nombre de cases qui compense exactement son paiement :
+`1 × 36 = 18 × 2 = 12 × 3 = 36`, soit un retour de **36/37 = 97,30 %** pour toutes les mises.
+
+Le zéro est la seule case qui rapporte à la maison fictive : il coûte 1/37 = 2,70 points. À titre de
+comparaison affichée dans le code, une roue américaine à double zéro rendrait 94,74 % — soit 2,56
+points de moins. Les tests dénombrent les 37 cases pour chaque famille de pari plutôt que simuler des
+millions de tours, parce qu'un dénombrement tranche là où une simulation hésite encore.
+
+## Le Comptoir Poker (video poker Jacks or Better 9/6)
+
+Cinq cartes, un changement. Seule une paire de valets ou mieux paie ; une paire de dix ne rend rien.
+La paytable est affichée en clair en haut de la table, lignes gagnantes comprises.
+
+La distribution initiale est entièrement dénombrable : 2 598 960 mains de cinq cartes. Sans jamais
+changer une carte, la table rend **33,60 %** (`rtpNoDraw`). Ce chiffre vient de deux chemins
+indépendants et testés l'un contre l'autre : l'énumération complète des mains et des formules
+fermées par catégorie (`analyticHandTable()`), qui produisent les mêmes effectifs main par main —
+notamment 337 920 mains « valets ou mieux » et 624 carrés.
+
+Le retour en jeu dépend des retenues : il n'y a donc pas de RTP unique à afficher. Le coach applique
+une stratégie simplifiée et lisible ; mesuré sur 1,2 million de mains avec des graines
+indépendantes, il rend environ **85,0 %**, très loin du plafond théorique d'une paytable 9/6 jouée
+parfaitement (99,54 % avec le bonus de la mise maximale sur la quinte royale). À l'écran, la mesure
+est recalculée sur 30 000 mains après le premier rendu, avec son erreur-type : un échantillon peut
+s'écarter ponctuellement de la valeur de long terme, et c'est précisément pour cela que l'incertitude
+est affichée.
+
+## Champ de Mines
+
+Un plateau de 5×5, de 1 à 24 bombes. Le plateau est tiré avant le premier clic et ne change pas
+ensuite. À chaque case sûre, le multiplicateur est recalculé depuis la probabilité exacte de survie :
+
+```text
+P(survivre à k clics) = C(25 − bombes, k) / C(25, k)
+multiplicateur        = (1 / P) × 0,99
+```
+
+Le retour est donc **99 %** quel que soit le nombre de bombes et le moment de l'encaissement. Les
+tests vérifient cette loi, puis confrontent de grandes simulations à l'erreur-type calculée depuis
+la loi elle-même — jamais à une bande fixe devinée.
+
+## L'Aviateur (crash)
+
+Le multiplicateur grimpe exponentiellement, mais le point de chute est tiré **à la mise**, jamais
+pendant le vol : attendre ne change donc pas ses chances. La loi est publique et affichée :
+
+```text
+P(chute > x) = 0,99 / x        (plafond de tirage : 200×)
+```
+
+À chaque palier, le produit `x × P(atteindre x)` vaut 0,99 : retirer à 1,20×, 2× ou 10× offre la
+même espérance de **99 %**, seule la variance change. Les retraits automatiques sont des raccourcis,
+pas des stratégies. Les tests comparent la distribution tirée à la loi annoncée, avec erreur-type.
+
+## Le Mur des Paris (paris sportifs fictifs)
+
+Six épreuves entièrement inventées — courses de dirigeables, derby de chimères, concours de plumes —
+aucun club, athlète ou championnat réel. Chaque épreuve déclare ses probabilités réelles, et la cote
+est construite en appliquant une **surcote de 108 %** :
+
+```text
+cote = (1 / probabilité) / 1,08
+retour d'une jambe = 1 / 1,08 = 92,59 %
+```
+
+Le combiné multiplie les cotes, donc aussi les marges : le retour tombe à environ 85,73 % à deux
+jambes, 79,38 % à trois et 68,53 % à cinq. Le bulletin affiche ce prix avant validation, jambe par
+jambe : c'est la démonstration centrale de cette table.
+
 ## Ce qui est volontairement absent
 
 - pas de **multi-joueur**, de classement, de notification, ni de streak qui punit l'absence ;
 - pas de **son obligatoire** (coupable en un clic, et mémorisé) ;
 - pas de **hasard différé** type « énergie » ou « vie » : on joue quand on veut, autant qu'on veut ;
-- pas de **ludification** déguisée en apprentissage : les deux tables sont des jeux de hasard
+- pas de **ludification** déguisée en apprentissage : les sept tables sont des jeux de hasard
   dont on montre les chiffres, pas une formation au pari.

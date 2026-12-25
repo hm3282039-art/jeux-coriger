@@ -71,7 +71,14 @@ export class BlackjackController {
     rtpNote:
       'Pas de RTP exact ici : il dépend de tes décisions. Mesuré 98,7 % sur 60 000 tours en ' +
       'appliquant la stratégie de base (6 jeux, croupier S17, blackjack payé 3:2).',
-    glyph: '\u{1F0CF}',
+    glyph: '♠ ♥',
+    family: 'tables',
+    howToPlay: [
+      'Vise 21 sans dépasser, et bats la main du croupier.',
+      "Tirer une carte, rester, doubler sur les deux premières, partager une paire : c'est tout.",
+      "Le blackjack naturel paie 3:2, le croupier se plante sur 17, et la première de sûreté n'existe pas ici.",
+      "L'avantage dépend de tes décisions, pas du hasard : la table affiche donc la stratégie de base plutôt qu'un faux pourcentage.",
+    ],
   };
 
   get limits(): BetLimits {

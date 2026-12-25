@@ -35,6 +35,12 @@ export interface Transaction {
   readonly gameId: string | null;
   /** Libellé lisible (« Gains · Blackjack »). */
   readonly label: string;
+  /**
+   * Écriture d'écriture comptable : le report de solde créé par la troncature du journal.
+   * Elle rétablit l'équilibre du recalcul mais ne décrit aucun mouvement réel, donc elle est
+   * exclue des totaux de mise et de gain.
+   */
+  readonly system?: boolean;
 }
 
 let sequence = 0;
@@ -67,14 +73,16 @@ export class Ledger {
   }
 
   get balance(): Chips {
-    return this.entries.reduce<Chips>(
-      (running, entry) =>
-        chips(
+    // Somme en `number` brut : un préfixe du journal peut passer sous zéro (le report de pertes
+    // antérieures est écrit en premier), seule la somme finale est un solde.
+    return chips(
+      this.entries.reduce<number>(
+        (running, entry) =>
           TRANSACTION_DIRECTION[entry.kind] === 'in'
             ? running + entry.amount
             : running - entry.amount,
-        ),
-      chips(0),
+        0,
+      ),
     );
   }
 
@@ -120,7 +128,8 @@ export class Ledger {
 
   totalOf(kind: TransactionKind): Chips {
     return this.entries.reduce<Chips>(
-      (sum, entry) => (entry.kind === kind ? chips(sum + entry.amount) : sum),
+      (sum, entry) =>
+        entry.kind === kind && entry.system !== true ? chips(sum + entry.amount) : sum,
       chips(0),
     );
   }
@@ -141,25 +150,42 @@ export class Ledger {
     const kept = this.entries.slice(-(budget - 1));
     // L'ancrage doit valoir « solde avant les écritures gardées » : on retranche leur somme du
     // solde courant. Une somme des écritures gardées (première intuition) écrasait la dotation.
-    const keptSum = kept.reduce<Chips>(
+    const keptSum = kept.reduce<number>(
       (running, entry) =>
-        chips(
-          TRANSACTION_DIRECTION[entry.kind] === 'in'
-            ? running + entry.amount
-            : running - entry.amount,
-        ),
-      chips(0),
+        TRANSACTION_DIRECTION[entry.kind] === 'in'
+          ? running + entry.amount
+          : running - entry.amount,
+      0,
     );
-    const carry = chips(this.balance - keptSum);
-    const anchor: Transaction = {
-      id: nextId(),
-      at: kept[0]?.at ?? new Date().toISOString(),
-      kind: 'grant',
-      amount: carry,
-      balanceAfter: carry,
-      gameId: null,
-      label: 'Solde reporté',
-    };
+    const carry = Number(this.balance) - keptSum;
+
+    // `carry` peut être négatif : le journal tronqué contenait plus de sorties que le solde actuel
+    // ne le montre (un joueur qui a beaucoup perdu, puis regagné). Ancrer un montant négatif
+    // faisait planter `chips()` au 251e mouvement — soit après quelques minutes de jeu réel.
+    // On ancre donc dans le sens qui reste positif, grant ou retrait.
+    const anchor: Transaction =
+      carry >= 0
+        ? {
+            id: nextId(),
+            at: kept[0]?.at ?? new Date().toISOString(),
+            kind: 'grant',
+            amount: chips(carry),
+            balanceAfter: chips(carry),
+            gameId: null,
+            label: 'Solde reporté',
+            system: true,
+          }
+        : {
+            id: nextId(),
+            at: kept[0]?.at ?? new Date().toISOString(),
+            kind: 'bet',
+            amount: chips(-carry),
+            balanceAfter: chips(0),
+            gameId: null,
+            label: 'Report de pertes antérieures',
+            system: true,
+          };
+
     this.entries.length = 0;
     this.entries.push(anchor, ...kept);
   }

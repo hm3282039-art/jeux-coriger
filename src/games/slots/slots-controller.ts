@@ -39,7 +39,14 @@ export class SlotsController {
     theoreticalRtp: this.odds.rtp,
     rtpBasis: 'exact',
     rtpNote: `Calculé sur les ${SLOT_SYMBOL_ORDER_COUNT} combinaisons des trois bandes.`,
-    glyph: '\u{1F3B0}',
+    glyph: '◆◆◆',
+    family: 'mini',
+    howToPlay: [
+      'Choisis une mise, lance les trois rouleaux, la ligne centrale décide seule.',
+      'Le gain dépend du nombre de symboles identiques et de leur nature : trois sept valent 20 fois la mise.',
+      'Deux symboles sur trois rapportent peu (1,5 fois) : de quoi rendre les tours agréables sans gonfler le retour.',
+      'Le RTP de 95,87 % est dénombré sur les 216 combinaisons possibles, pas estimé : ce que tu lis est ce que la table paie.',
+    ],
   };
 
   get limits(): BetLimits {

@@ -9,7 +9,20 @@ import type { GameKind } from '../games/catalog';
 
 export type Screen = 'lobby' | GameKind;
 
-const SCREENS: readonly Screen[] = ['lobby', 'slots', 'blackjack'];
+/**
+ * La liste des écrans vient des kinds du catalogue. Oublier d'y penser est une erreur de
+ * compilation : `SCREEN_LABELS` est un `Record<Screen, string>` complet.
+ */
+const SCREENS: readonly Screen[] = [
+  'lobby',
+  'slots',
+  'blackjack',
+  'roulette',
+  'video-poker',
+  'mines',
+  'crash',
+  'betting',
+];
 const PREFIX = '#/';
 const DEFAULT_SCREEN: Screen = 'lobby';
 
@@ -39,4 +52,9 @@ export const SCREEN_LABELS: Record<Screen, string> = {
   lobby: 'Hall',
   slots: 'Mirage Reels',
   blackjack: 'Table Noire',
+  roulette: 'La Roue',
+  'video-poker': 'Comptoir Poker',
+  mines: 'Mines',
+  crash: 'Aviateur',
+  betting: 'Le Mur',
 };

@@ -135,6 +135,14 @@ kbd {
   color: var(--texte-doux);
 }
 
+/* Le badge de retour-au-joueur est la preuve affichée sur chaque table : on le
+   détache légèrement des autres pastilles pour qu'on le retrouve du premier coup. */
+.badge--rtp {
+  border-color: rgba(242, 223, 168, 0.42);
+  background: rgba(201, 162, 75, 0.12);
+  color: var(--creme);
+}
+
 .badge__value {
   font-family: var(--font-num);
   font-weight: 600;
