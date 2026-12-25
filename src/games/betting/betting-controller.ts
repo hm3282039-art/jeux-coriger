@@ -15,7 +15,7 @@ import {
 } from './engine';
 
 /**
- * Contrôleur du Mur des Paris.
+ * Contrôleur du Paris Ligue 1.
  *
  * Un bulletin, des jambes, une validation. Le tirage des résultats est instantané côté moteur —
  * aucune « rencontre en cours » fictive ne doit laisser croire à un événement réel en train de se
@@ -40,8 +40,8 @@ export interface BettingSnapshot {
 
 export const BETTING = {
   id: 'betting',
-  name: 'Le Mur des Paris',
-  tagline: 'Rencontres inventées, cotes calculées, probabilités annoncées.',
+  name: 'Paris Ligue 1',
+  tagline: 'Le football français en jetons : cotes 1-N-2 calculées, journée simulée.',
   minBet: chips(10),
   maxBet: chips(500),
   betSteps: [10, 25, 50, 100, 250, 500].map((value) => chips(value)),
@@ -72,13 +72,13 @@ export class BettingController {
     rtpNote: `Sur une jambe, le retour est de ${singleBetRtp()} % : c’est 1 / 1,08, la marge de ${Math.round(
       BOOK_MARGIN * 100,
     )} % appliquée à chaque cote. Ajoute une jambe, et le retour est de nouveau multiplié par 0,926.`,
-    glyph: '⚑',
+    glyph: '⚽',
     family: 'paris',
     howToPlay: [
-      'Choisis une issue sur chaque affiche : le nom, la cote, et la probabilité réelle derrière la cote.',
-      'Les rencontres sont inventées de bout en bout. Aucun club, aucun athlète, aucun championnat réel.',
+      'Neuf matchs de Ligue 1, du vendredi au Classique : clique 1, N ou 2 pour ajouter la cote à ton coupon.',
+      'Les clubs portent leurs vraies couleurs (blasons recréés, pas les logos officiels), mais la journée est simulée : aucun vrai match, aucun vrai pari.',
       'Le résultat est tiré dans les probabilités annoncées : personne, ni toi ni la table, ne détient d’information.',
-      'Un combiné multiplie les cotes et divise le retour. Le bulletin affiche les deux avant validation.',
+      'Un combiné multiplie les cotes et divise le retour. Le coupon affiche les deux avant validation.',
     ],
   };
 

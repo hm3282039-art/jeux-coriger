@@ -239,6 +239,11 @@ describe('mur de paris', () => {
 
     const odds = root.querySelectorAll<HTMLElement>('.odd');
     expect(odds.length).toBeGreaterThan(6);
+    // Ambiance site de paris : affiche vedette, blasons et widgets latéraux présents.
+    expect(root.querySelector('.hero')).not.toBeNull();
+    expect(root.querySelectorAll('.crest').length).toBeGreaterThan(20);
+    expect(root.querySelector('.standings')).not.toBeNull();
+    expect(root.querySelector('.ticker')).not.toBeNull();
     odds[0]?.click();
     expect(root.querySelectorAll('.odd.is-selected')).toHaveLength(1);
     expect(root.querySelector('.ticketslip__leg')).not.toBeNull();

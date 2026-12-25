@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { chips } from '../src/core/money/chips';
 import { readAt } from '../src/core/utils/guards';
 import { createSeededRng } from '../src/core/rng/random-source';
-import { BOOK_MARGIN, FIXTURES, probabilitiesTotal } from '../src/games/betting/fixtures';
+import {
+  BOOK_MARGIN,
+  FIXTURES,
+  LIGUE1_STANDINGS,
+  TEAMS,
+  probabilitiesTotal,
+} from '../src/games/betting/fixtures';
 import {
   marginPercent,
   overround,
@@ -19,7 +25,7 @@ function standardError(m: number, p: number, rounds: number): number {
 }
 
 /**
- * Le Mur des Paris n'existe que pour une démonstration : une cote est un prix, pas une prédiction.
+ * Paris Ligue 1 n'existe que pour une démonstration : une cote est un prix, pas une prédiction.
  * Les tests vérifient que la marge annoncée est bien celle qui est appliquée, jambe après jambe.
  */
 
@@ -131,15 +137,29 @@ describe('tirage des résultats', () => {
     }
   });
 
-  it('ne connaît aucune rencontre réelle : uniquement des épreuves inventées', () => {
-    // Garde-fou éditorial : pas de club, de league ou d'athlète véritable dans les libellés.
-    const text = FIXTURES.map(
-      (fixture) => `${fixture.discipline}${fixture.home}${fixture.away}`,
-    ).join(' ');
-    for (const forbidden of ['PSG', 'Real', 'United', 'NBA', 'Tour de France', 'Ligue 1']) {
-      expect(text).not.toContain(forbidden);
+  it('habille une journée simulée aux couleurs de la Ligue 1', () => {
+    // Les clubs sont réels (ambiance « site de paris »), les affiches et les résultats sont
+    // simulés dans les probabilités annoncées : la page le dit partout où elle affiche un club.
+    expect(FIXTURES.length).toBe(9);
+    expect(TEAMS).toHaveLength(18);
+    expect(LIGUE1_STANDINGS).toHaveLength(18);
+
+    const played = new Set<string>();
+    for (const fixture of FIXTURES) {
+      expect(fixture.competition).toBe('Ligue 1');
+      expect(fixture.discipline).toBe('Ligue 1');
+      expect(fixture.homeTeam.name).toBe(fixture.home);
+      expect(fixture.awayTeam.name).toBe(fixture.away);
+      expect(fixture.homeTeam.id).not.toBe(fixture.awayTeam.id);
+      expect(fixture.stadium.length).toBeGreaterThan(3);
+      played.add(fixture.homeTeam.id);
+      played.add(fixture.awayTeam.id);
     }
-    expect(FIXTURES.length).toBeGreaterThan(3);
+    // Une journée complète : les dix-huit clubs, chacun deux fois (domicile et extérieur confondus,
+    // une seule apparition par club dans cette journée).
+    expect(played.size).toBe(18);
+    expect(FIXTURES.filter((fixture) => fixture.featured === true)).toHaveLength(1);
+    expect(FIXTURES.find((fixture) => fixture.featured === true)?.home).toContain('Paris');
   });
 });
 
@@ -168,7 +188,7 @@ function combinedSE(rounds: number): number {
 
 describe('règlement des tickets', () => {
   it('paie la cote annoncée quand la jambe passe, et rien sinon', () => {
-    const fixture = readAt(FIXTURES, 4, 'épreuve'); // 50 / 50 : deux issues seulement
+    const fixture = readAt(FIXTURES, 4, 'épreuve');
     const rng = createSeededRng(3);
     const selection = readAt(fixture.selections, 0, 'issue');
     const price = priceFor(fixture, selection);
@@ -203,8 +223,11 @@ describe('règlement des tickets', () => {
   });
 
   it('rend 92,6 % sur un long flux de paris simples', () => {
-    const rng = createSeededRng(2026);
-    const rounds = 60_000;
+    const rng = createSeededRng(202_612);
+    const rounds = 200_000;
+    // Mise de 1 000 : l'arrondi au jeton entier du paiement coûte alors moins de 0,1 %, et le test
+    // mesure la cote, pas le plancher de `settleTicket` sur une mise de 10 jetons.
+    const stake = 1000;
     let staked = 0;
     let paid = 0;
     for (let i = 0; i < rounds; i += 1) {
@@ -213,10 +236,10 @@ describe('règlement des tickets', () => {
       const ticket = buildTicket(
         FIXTURES,
         [{ fixtureId: fixture.id, selectionId: selection.id }],
-        chips(10),
+        chips(stake),
       );
       const outcome = settleTicket(ticket, FIXTURES, rng);
-      staked += 10;
+      staked += stake;
       paid += Number(outcome.payout);
     }
     const observed = (paid / staked) * 100;

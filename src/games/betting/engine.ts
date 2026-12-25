@@ -12,7 +12,7 @@ import { priceFor } from './odds';
  * mieux que toi, et le seul avantage sur la table est celui que la marge te laisse — moins 8 %.
  *
  * Le joueur qui croit avoir « un flair » pour une équipe fictive vérifie son intuition sur 200
- * tickets : la table lui rend exactement le taux calculé. C'est le but pédagogique du Mur des Paris.
+ * tickets : la table lui rend exactement le taux calculé. C'est le but pédagogique du Paris Ligue 1.
  */
 
 export interface TicketLeg {

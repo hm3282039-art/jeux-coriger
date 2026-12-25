@@ -207,7 +207,7 @@ describe('contrôleur Comptoir Poker', () => {
 /* Paris                                                              */
 /* ------------------------------------------------------------------ */
 
-describe('contrôleur Mur des Paris', () => {
+describe('contrôleur Paris Ligue 1', () => {
   it('une seule sélection par épreuve', () => {
     const controller = new BettingController(session(12), new EventBus<CasinoEvents>());
     const fixture = readAt(FIXTURES, 0, 'épreuve');
@@ -222,10 +222,15 @@ describe('contrôleur Mur des Paris', () => {
 
   it('plafonne le bulletin à six jambes', () => {
     const controller = new BettingController(session(13), new EventBus<CasinoEvents>());
-    for (const fixture of FIXTURES)
+    for (const fixture of FIXTURES.slice(0, 6))
       controller.toggle(fixture.id, readAt(fixture.selections, 0, 'issue').id);
-    expect(controller.snapshot.slip).toHaveLength(FIXTURES.length);
-    expect(FIXTURES.length).toBeLessThanOrEqual(6);
+    expect(controller.snapshot.slip).toHaveLength(6);
+    expect(FIXTURES.length).toBeGreaterThan(6);
+    const seventh = readAt(FIXTURES, 6, 'épreuve');
+    expect(() => controller.toggle(seventh.id, readAt(seventh.selections, 0, 'issue').id)).toThrow(
+      'Six jambes maximum',
+    );
+    expect(controller.snapshot.slip).toHaveLength(6);
   });
 
   it('affiche la cote, la probabilité réelle et le retour avant validation', () => {

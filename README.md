@@ -21,15 +21,15 @@ Node 22 est requis (`crypto.getRandomValues` global).
 
 ## Les sept tables
 
-| Table                               | Famille            | Ce qu'elle est                                                           | RTP affiché                                                                     |
-| ----------------------------------- | ------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| **Mirage Reels** (machine à sous)   | Mini-jeux          | 3 rouleaux pondérés, 6 symboles, ligne unique lue de gauche à droite     | **95,87 %** — dénombré sur les 216 combinaisons                                 |
-| **Table Noire** (blackjack)         | Les grandes tables | 6 jeux, croupier planté sur 17 soft, blackjack 3:2, double et séparation | dépend du joueur — **98,72 % mesurés** sur 60 000 tours en stratégie de base    |
-| **La Roue Mirage** (roulette)       | Les grandes tables | Roulette européenne à un seul zéro, mises simples, douzaines et pleins   | **97,30 %** — exact, identique pour chaque type de pari                         |
-| **Le Comptoir Poker** (video poker) | Les grandes tables | Jacks or Better 9/6, cinq cartes, un seul changement, coach optionnel    | dépend des retenues — **33,60 %** sans changement, dénombré sur 2 598 960 mains |
-| **Champ de Mines**                  | Mini-jeux          | Plateau 5×5, nombre de bombes au choix, encaissement libre               | **99 %** — construit depuis la probabilité exacte de survie, moins 1 %          |
-| **L'Aviateur** (crash)              | Mini-jeux          | Un multiplicateur qui grimpe jusqu'à une chute déjà tirée à la mise      | **99 %** — construit : la probabilité d'atteindre `x` est `0,99/x`              |
-| **Mur des Paris**                   | Paris fictifs      | Six épreuves inventées, cotes avec marge, simples et combinés            | **92,59 %** sur une jambe — construit depuis une surcote de 108 %               |
+| Table                               | Famille            | Ce qu'elle est                                                                               | RTP affiché                                                                     |
+| ----------------------------------- | ------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **Mirage Reels** (machine à sous)   | Mini-jeux          | 3 rouleaux pondérés, 6 symboles, ligne unique lue de gauche à droite                         | **95,87 %** — dénombré sur les 216 combinaisons                                 |
+| **Table Noire** (blackjack)         | Les grandes tables | 6 jeux, croupier planté sur 17 soft, blackjack 3:2, double et séparation                     | dépend du joueur — **98,72 % mesurés** sur 60 000 tours en stratégie de base    |
+| **La Roue Mirage** (roulette)       | Les grandes tables | Roulette européenne à un seul zéro, mises simples, douzaines et pleins                       | **97,30 %** — exact, identique pour chaque type de pari                         |
+| **Le Comptoir Poker** (video poker) | Les grandes tables | Jacks or Better 9/6, cinq cartes, un seul changement, coach optionnel                        | dépend des retenues — **33,60 %** sans changement, dénombré sur 2 598 960 mains |
+| **Champ de Mines**                  | Mini-jeux          | Plateau 5×5, nombre de bombes au choix, encaissement libre                                   | **99 %** — construit depuis la probabilité exacte de survie, moins 1 %          |
+| **L'Aviateur** (crash)              | Mini-jeux          | Un multiplicateur qui grimpe jusqu'à une chute déjà tirée à la mise                          | **99 %** — construit : la probabilité d'atteindre `x` est `0,99/x`              |
+| **Paris Ligue 1**                   | Paris fictifs      | Neuf matchs de Ligue 1 simulés (blasons recréés aux couleurs des clubs), cotes 1-N-2, coupon | **92,59 %** sur une jambe — construit depuis une surcote de 108 %               |
 
 La table de gains, les poids des rouleaux, les limites de mise, les paytables et les règles de sabot
 sont des **données**, dans `src/games/*/config.ts`. Les modifier casse un test si le jeu sort de sa

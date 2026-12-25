@@ -152,11 +152,17 @@ P(chute > x) = 0,99 / x        (plafond de tirage : 200×)
 même espérance de **99 %**, seule la variance change. Les retraits automatiques sont des raccourcis,
 pas des stratégies. Les tests comparent la distribution tirée à la loi annoncée, avec erreur-type.
 
-## Le Mur des Paris (paris sportifs fictifs)
+## Paris Ligue 1 (paris sportifs fictifs)
 
-Six épreuves entièrement inventées — courses de dirigeables, derby de chimères, concours de plumes —
-aucun club, athlète ou championnat réel. Chaque épreuve déclare ses probabilités réelles, et la cote
-est construite en appliquant une **surcote de 108 %** :
+Neuf matchs d'une journée de Ligue 1 simulée, présentés comme un vrai site de paris : affiche
+vedette (le Classique), bandeau de résultats, cotes 1-N-2, coupon fixe à droite, compétitions,
+classement et « Mes paris » sur les côtés. Les clubs portent leurs vrais noms ; leurs blasons sont
+**recréés en CSS** aux couleurs et initiales des clubs — les logos officiels sont protégés et ne
+sont pas reproduits. Les affiches ne sont pas le calendrier réel et chaque résultat est tiré dans
+les probabilités annoncées : la page le dit partout où elle affiche un club.
+
+Chaque match déclare ses probabilités réelles (victoire domicile, nul, victoire extérieur), et la
+cote est construite en appliquant une **surcote de 108 %** :
 
 ```text
 cote = (1 / probabilité) / 1,08
@@ -164,7 +170,7 @@ retour d'une jambe = 1 / 1,08 = 92,59 %
 ```
 
 Le combiné multiplie les cotes, donc aussi les marges : le retour tombe à environ 85,73 % à deux
-jambes, 79,38 % à trois et 68,53 % à cinq. Le bulletin affiche ce prix avant validation, jambe par
+jambes, 79,38 % à trois et 68,53 % à cinq. Le coupon affiche ce prix avant validation, jambe par
 jambe : c'est la démonstration centrale de cette table.
 
 ## Ce qui est volontairement absent
