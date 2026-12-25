@@ -1,0 +1,17 @@
+# Dépendances
+node_modules/
+
+# Builds
+dist/
+coverage/
+.vite/
+
+# Caches & logs
+*.log
+.eslintcache
+.DS_Store
+
+# Édition locale
+.env
+.env.local
+*.local

@@ -1,0 +1,35 @@
+{
+  "name": "lucky-mirage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Casino 100 % fictif — machine à sous et blackjack, jetons virtuels, zéro argent réel.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "happy-dom": "^17.6.3",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^7.3.8",
+    "vitest": "^3.2.7"
+  }
+}

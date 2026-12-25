@@ -1,0 +1,87 @@
+/* ------------------------------------------------------------------
+   Jetons de design. Une seule source pour les couleurs, les polices,
+   les rayons et les ombres : aucune valeur magique plus bas.
+   Thème : salon Art déco — feutre vert, laiton, ivoire, laque noire.
+------------------------------------------------------------------ */
+
+:root {
+  /* Fonds */
+  --noir-laque: #06150f;
+  --noir-vert: #0a2018;
+  --feutre: #0f4233;
+  --feutre-clair: #17604a;
+  --feutre-sombre: #082a20;
+  --ardoise: #101f1a;
+
+  /* Laiton & ivoire */
+  --or: #c9a24b;
+  --or-clair: #f2dfa8;
+  --or-fonce: #8a6a24;
+  --creme: #f6ecd6;
+  --creme-teinte: #d9cdb4;
+
+  /* Accents */
+  --sang: #b3382f;
+  --sang-clair: #e0705f;
+  --jade: #3f9c6d;
+  --ciel: #5aa9c9;
+  --amethyste: #8b5cc4;
+
+  /* Texte */
+  --texte: var(--creme);
+  --texte-doux: rgba(246, 236, 214, 0.66);
+  --texte-faint: rgba(246, 236, 214, 0.4);
+
+  /* Polices : serif à contraste pour le luxe, sans dépendance réseau */
+  --font-display:
+    'Playfair Display', 'Didot', 'Bodoni MT', 'Hoefler Text', Garamond, 'Times New Roman', serif;
+  --font-body: ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-num: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  /* Rythme */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+
+  --r-s: 6px;
+  --r-m: 12px;
+  --r-l: 20px;
+  --r-rond: 999px;
+
+  --ombre-s: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --ombre-m: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --ombre-l: 0 22px 60px rgba(0, 0, 0, 0.55);
+  --liseres: inset 0 0 0 1px rgba(201, 162, 75, 0.28);
+
+  /* Composants */
+  --hauteur-symbole: 104px; /* doit rester égal à SYMBOL_HEIGHT dans ui/components/reel.ts */
+  --largeur-carte: 78px;
+  --hauteur-carte: 112px;
+
+  --transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Dégradés réutilisables */
+:root {
+  --degrade-or: linear-gradient(
+    150deg,
+    var(--or-fonce) 0%,
+    var(--or-clair) 42%,
+    var(--or) 58%,
+    var(--or-fonce) 100%
+  );
+  --degrade-feutre: radial-gradient(
+    120% 90% at 50% 8%,
+    var(--feutre-clair) 0%,
+    var(--feutre) 45%,
+    var(--feutre-sombre) 100%
+  );
+  --degrade-salle:
+    radial-gradient(90% 60% at 50% -10%, rgba(201, 162, 75, 0.14), transparent 60%),
+    linear-gradient(180deg, var(--noir-vert) 0%, var(--noir-laque) 100%);
+}

@@ -1,0 +1,420 @@
+/* ------------------------------------------------------------------
+   Mirage Reels : cabinet, rouleaux, bande de symboles, rack de jetons.
+------------------------------------------------------------------ */
+
+.table {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-areas:
+    'head head'
+    'machine side'
+    'console side';
+  align-items: start;
+}
+
+.table--slots {
+  grid-template-areas:
+    'head head'
+    'machine sheet'
+    'console sheet';
+}
+
+.table--blackjack {
+  grid-template-areas:
+    'head head'
+    'felt side'
+    'console side';
+}
+
+.table__head {
+  grid-area: head;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid rgba(201, 162, 75, 0.2);
+}
+
+.table__name {
+  font-size: clamp(26px, 4vw, 38px);
+  letter-spacing: 0.04em;
+}
+
+.table__tagline {
+  color: var(--texte-doux);
+  font-size: 14px;
+}
+
+.sheet {
+  grid-area: sheet;
+}
+
+.felt {
+  grid-area: felt;
+}
+
+.tables-side {
+  grid-area: side;
+}
+
+/* --- Cabinet ------------------------------------------------------- */
+
+.machine {
+  grid-area: machine;
+  position: relative;
+  padding: var(--sp-5);
+  border-radius: var(--r-l);
+  border: 1px solid rgba(201, 162, 75, 0.4);
+  background: linear-gradient(180deg, rgba(23, 96, 74, 0.35), rgba(6, 21, 15, 0.85));
+  box-shadow:
+    var(--ombre-l),
+    inset 0 1px 0 rgba(242, 223, 168, 0.16);
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.machine::before,
+.machine::after {
+  content: '';
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(201, 162, 75, 0.45);
+  pointer-events: none;
+}
+
+.machine::before {
+  left: 10px;
+  top: 10px;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.machine::after {
+  right: 10px;
+  bottom: 10px;
+  border-left: 0;
+  border-top: 0;
+}
+
+.machine__crown {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 15px;
+  letter-spacing: 0.34em;
+  color: var(--or-clair);
+  text-shadow: 0 0 18px rgba(201, 162, 75, 0.45);
+}
+
+.machine__cage {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r-m);
+  background: radial-gradient(120% 100% at 50% 0%, rgba(246, 236, 214, 0.1), rgba(4, 12, 9, 0.75));
+  border: 1px solid rgba(201, 162, 75, 0.3);
+}
+
+/* --- Rouleaux ------------------------------------------------------ */
+
+.reel {
+  position: relative;
+  height: var(--hauteur-symbole);
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(246, 236, 214, 0.08), rgba(6, 21, 15, 0.6));
+  box-shadow:
+    inset 0 0 26px rgba(0, 0, 0, 0.6),
+    var(--liseres);
+}
+
+.reel::before,
+.reel::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.reel::before {
+  top: 0;
+  background: linear-gradient(180deg, rgba(4, 12, 9, 0.92), transparent);
+}
+
+.reel::after {
+  bottom: 0;
+  background: linear-gradient(0deg, rgba(4, 12, 9, 0.92), transparent);
+}
+
+.reel__strip {
+  will-change: transform;
+}
+
+.symbol {
+  height: var(--hauteur-symbole);
+  display: grid;
+  place-items: center;
+  font-size: 46px;
+  color: var(--tint, var(--creme));
+  text-shadow: 0 0 22px rgba(0, 0, 0, 0.6);
+}
+
+.symbol--flou {
+  filter: blur(0.4px);
+  opacity: 0.72;
+}
+
+.reel.is-spinning .symbol--net {
+  filter: blur(2px);
+}
+
+.reel.is-landing {
+  animation: reel-land 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes reel-land {
+  40% {
+    transform: translateY(5px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.machine__stops {
+  text-align: center;
+  font-size: 18px;
+  letter-spacing: 0.5em;
+  color: var(--or);
+  min-height: 22px;
+}
+
+/* --- Console ------------------------------------------------------- */
+
+.console {
+  grid-area: console;
+  display: flex;
+  gap: var(--sp-4);
+  align-items: center;
+  flex-wrap: wrap;
+  padding: var(--sp-4);
+  border-radius: var(--r-m);
+  border: 1px solid rgba(246, 236, 214, 0.12);
+  background: rgba(6, 21, 15, 0.55);
+}
+
+.console__stakes {
+  flex: 1 1 260px;
+}
+
+.console__controls {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn--spin {
+  min-width: 210px;
+  padding: 16px 22px;
+  font-size: 15px;
+}
+
+.btn--spin:disabled {
+  filter: grayscale(0.4);
+}
+
+/* --- Rack de jetons ------------------------------------------------ */
+
+.rack {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.rack__tray {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.rack__readout {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--texte-faint);
+}
+
+.rack__value {
+  font-family: var(--font-num);
+  color: var(--or-clair);
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 13px;
+}
+
+.chip {
+  --tint: var(--or);
+  --shade: var(--or-fonce);
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px dashed rgba(246, 236, 214, 0.85);
+  background: radial-gradient(circle at 32% 28%, var(--tint), var(--shade) 70%);
+  box-shadow:
+    var(--ombre-m),
+    inset 0 0 0 4px rgba(6, 21, 15, 0.35);
+  display: grid;
+  place-items: center;
+  transition:
+    transform var(--transition),
+    box-shadow var(--transition),
+    filter var(--transition);
+}
+
+.chip:hover:not(:disabled) {
+  transform: translateY(-3px) rotate(-3deg);
+}
+
+.chip:disabled {
+  filter: grayscale(0.75) brightness(0.6);
+  cursor: not-allowed;
+}
+
+.chip.is-selected {
+  box-shadow:
+    0 0 0 2px var(--or-clair),
+    var(--ombre-m),
+    inset 0 0 0 4px rgba(6, 21, 15, 0.35);
+  transform: translateY(-4px);
+}
+
+.chip__value {
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--creme);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+/* Pile de jetons posée sur la table */
+
+.chipstack {
+  position: relative;
+  width: 44px;
+  height: 58px;
+}
+
+.chipstack--s {
+  width: 30px;
+  height: 40px;
+}
+
+.chipstack__chip {
+  --tint: var(--or);
+  --shade: var(--or-fonce);
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px dashed rgba(246, 236, 214, 0.75);
+  background: radial-gradient(circle at 32% 28%, var(--tint), var(--shade) 70%);
+  box-shadow: var(--ombre-s);
+  transform: translateY(calc(var(--rang, 0) * -6px));
+}
+
+.chipstack--s .chipstack__chip {
+  transform: translateY(calc(var(--rang, 0) * -4px));
+}
+
+/* --- Table de gains ------------------------------------------------ */
+
+.paytable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.paytable caption {
+  text-align: left;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--texte-faint);
+  padding-bottom: var(--sp-2);
+}
+
+.paytable th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--or);
+  border-bottom: 1px solid rgba(201, 162, 75, 0.28);
+  padding: var(--sp-2) 0;
+}
+
+.paytable td {
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(246, 236, 214, 0.07);
+  font-family: var(--font-num);
+  color: var(--texte-doux);
+}
+
+.paytable td:first-child {
+  font-family: var(--font-body);
+  color: var(--creme);
+}
+
+.paytable__glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: var(--sp-2);
+  border-radius: 6px;
+  background: rgba(246, 236, 214, 0.07);
+  color: var(--tint, var(--creme));
+  vertical-align: middle;
+}
+
+.paytable__big {
+  color: var(--or-clair);
+  font-weight: 700;
+}
+
+.stats--sheet {
+  margin-top: var(--sp-4);
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+
+/* --- Responsive ---------------------------------------------------- */
+
+@media (max-width: 980px) {
+  .table,
+  .table--slots,
+  .table--blackjack {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'machine'
+      'console'
+      'sheet'
+      'side'
+      'felt';
+  }
+
+  .btn--spin {
+    flex: 1;
+    min-width: 0;
+  }
+}
