@@ -798,8 +798,14 @@ function bindStatic() {
 /* Démarrage                                                           */
 /* ------------------------------------------------------------------ */
 
-function boot() {
-  const now = Date.now();
+function startFresh(now) {
+  game = createGame();
+  wallet = createWallet();
+  seedMatchday(game, now, Math.random);
+  applyResult(tick(game, now), true);
+}
+
+function restoreOrStart(now) {
   const saved = loadGame(localStorage);
   if (saved) {
     game = { matches: saved.matches, seq: saved.seq };
@@ -808,10 +814,23 @@ function boot() {
     applyResult(tick(game, now), true);
     refundMissing(wallet, game.matches, now);
   } else {
-    game = createGame();
-    wallet = createWallet();
-    seedMatchday(game, now, Math.random);
-    applyResult(tick(game, now), true);
+    startFresh(now);
+  }
+}
+
+function boot() {
+  const now = Date.now();
+  try {
+    restoreOrStart(now);
+    // Vérifie que la sauvegarde est exploitable (sinon erreur de rendu plus loin)
+    for (const m of game.matches) {
+      if (!m || !m.home || !m.away || !m.leagueId || !m.odds) throw new Error('match incompatible');
+    }
+  } catch (err) {
+    // Sauvegarde d'une version précédente ou corrompue : on repart d'une partie neuve
+    console.warn('Sauvegarde incompatible, nouvelle partie.', err);
+    clearGame(localStorage);
+    startFresh(now);
   }
 
   seedFeed();
