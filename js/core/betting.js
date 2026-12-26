@@ -21,7 +21,7 @@ export function createWallet(balance = STARTING_BALANCE) {
 export function placeBet(wallet, matches, legsInput, stakeInput, now = Date.now()) {
   const stake = Number(stakeInput);
   if (!Number.isInteger(stake) || stake < 1) throw new BetError('La mise doit être un nombre entier positif.');
-  if (stake > MAX_STAKE) throw new BetError(`Mise maximale : ${MAX_STAKE} coins.`);
+  if (stake > MAX_STAKE) throw new BetError(`Mise maximale : ${MAX_STAKE} €.`);
   if (stake > wallet.balance) throw new BetError('Solde insuffisant.');
   if (!legsInput.length) throw new BetError('Ajoute au moins une cote au ticket.');
   if (legsInput.length > MAX_LEGS) throw new BetError(`Un combiné ne peut pas dépasser ${MAX_LEGS} matchs.`);

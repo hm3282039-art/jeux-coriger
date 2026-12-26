@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BetLive · Paris sportifs (fictif)</title>
-  <link rel="stylesheet" href="css/style.css?v=7">
+  <link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body data-view="home">
   <header class="topbar">
@@ -25,7 +25,7 @@
       <div class="wallet" aria-live="polite">
         <span class="label">Solde</span>
         <strong id="balance">1 000</strong>
-        <span class="unit">coins</span>
+        <span class="unit">€</span>
       </div>
       <button id="resetBtn" class="btn-ghost" type="button">Réinitialiser</button>
     </div>
@@ -40,12 +40,14 @@
     <main class="main">
       <div id="view-matches">
         <section class="hero" aria-label="Bienvenue">
-          <div>
-            <div class="hero-eyebrow">Simulation en temps réel · Monnaie virtuelle</div>
-            <h1>Les matchs se jouent en direct</h1>
-            <p>1 minute de jeu = 1 minute réelle. Choisis une cote, compose ton ticket et suis le score. Coins fictifs uniquement.</p>
+          <div class="hero-text">
+            <h1>Paris sportifs en direct</h1>
+            <p>Cotes dynamiques, matchs en temps réel. Euros fictifs, sans valeur réelle.</p>
           </div>
-          <button id="heroAll" class="hero-cta" type="button">Voir tous les matchs →</button>
+          <div class="hero-side">
+            <div class="hero-stat"><span class="live-dot"></span><strong id="heroLive">0</strong><span>matchs en direct</span></div>
+            <button id="heroAll" class="hero-cta" type="button">Voir les matchs →</button>
+          </div>
         </section>
         <section id="secLive" class="section">
           <div class="section-head"><span class="live-dot"></span>En direct</div>
@@ -128,6 +130,6 @@
     <span>Ticket</span><span id="fabCount" class="fab-count">0</span>
   </button>
   <div id="toasts" class="toasts" aria-live="polite"></div>
-  <script src="js/bundle.js?v=7"></script>
+  <script src="js/bundle.js?v=8"></script>
 </body>
 </html>

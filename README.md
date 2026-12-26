@@ -1,6 +1,6 @@
 # BetLive · paris sportifs fictifs en direct
 
-Simulateur de paris sportifs **fictif** : monnaie virtuelle uniquement (1 000 coins au départ), aucun pari ni gain réel.
+Simulateur de paris sportifs **fictif** : monnaie virtuelle uniquement (1 000 € fictifs au départ), aucun pari ni gain réel.
 Les matchs se jouent **en temps réel** : 1 minute de match = 1 minute réelle, avec une pause de 15 minutes à la mi-temps. Les cotes bougent selon le score et le temps restant.
 
 ## Fonctionnalités

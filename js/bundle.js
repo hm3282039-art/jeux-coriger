@@ -403,7 +403,7 @@
   function placeBet(wallet2, matches, legsInput, stakeInput, now = Date.now()) {
     const stake = Number(stakeInput);
     if (!Number.isInteger(stake) || stake < 1) throw new BetError("La mise doit \xEAtre un nombre entier positif.");
-    if (stake > MAX_STAKE) throw new BetError(`Mise maximale : ${MAX_STAKE} coins.`);
+    if (stake > MAX_STAKE) throw new BetError(`Mise maximale : ${MAX_STAKE} \u20AC.`);
     if (stake > wallet2.balance) throw new BetError("Solde insuffisant.");
     if (!legsInput.length) throw new BetError("Ajoute au moins une cote au ticket.");
     if (legsInput.length > MAX_LEGS) throw new BetError(`Un combin\xE9 ne peut pas d\xE9passer ${MAX_LEGS} matchs.`);
@@ -524,13 +524,12 @@
     const b = parseInt(h.slice(4, 6), 16);
     return 0.299 * r + 0.587 * g + 0.114 * b > 170;
   };
-  function crestSvg(team, size = 34) {
+  function crestSvg(team, size = 26) {
     const [c1, c2] = team.colors;
     const label = team.short.slice(0, 3).toUpperCase();
     const ink = isLight(c1) ? "#111111" : "#FFFFFF";
-    const fontSize = label.length > 2 ? 10 : 12;
-    const height = Math.round(size * 46 / 40);
-    return `<svg class="crest-svg" viewBox="0 0 40 46" width="${size}" height="${height}" aria-hidden="true"><path d="M20 1 38 7v15c0 12-8 20-18 23C10 42 2 34 2 22V7z" fill="${c1}" stroke="${c2}" stroke-width="3" stroke-linejoin="round"/><text x="20" y="27" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="${fontSize}" fill="${ink}">${label}</text></svg>`;
+    const fontSize = label.length > 2 ? 15 : 19;
+    return `<svg class="crest-svg" viewBox="0 0 48 48" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="${c1}" stroke="${c2}" stroke-width="3"/><circle cx="24" cy="24" r="17.5" fill="none" stroke="${ink}" stroke-opacity="0.22" stroke-width="1"/><text x="24" y="29" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="${fontSize}" fill="${ink}">${label}</text></svg>`;
   }
 
   // js/core/store.js
@@ -557,10 +556,11 @@
   function crestEl(team, size) {
     const wrap = el("span", "crest");
     wrap.style.width = `${size}px`;
-    wrap.style.height = `${Math.round(size * 46 / 40)}px`;
-    const img = new Image(size, Math.round(size * 46 / 40));
+    wrap.style.height = `${size}px`;
+    const img = new Image(size, size);
     img.alt = "";
     img.className = "crest-img";
+    img.decoding = "async";
     img.onerror = () => {
       wrap.innerHTML = crestSvg(team, size);
     };
@@ -574,6 +574,7 @@
   var SAVE_EVERY = 5;
   var $ = (sel, root = document) => root.querySelector(sel);
   var fmt = (n) => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  var eur = (n) => `${fmt(n)} \u20AC`;
   var clock = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
   var keyOf = (matchId, selection) => `${matchId}|${selection}`;
   var idNum = (m) => parseInt(m.id.slice(1), 10);
@@ -620,8 +621,8 @@
       for (const m of res.finished) {
         for (const bet of settleFinishedMatch(wallet, m)) {
           if (silent) continue;
-          if (bet.status === "won") toast("success", `Pari gagnant ! +${fmt(bet.payout)} coins`);
-          else toast("error", `Pari perdu (${fmt(bet.stake)} coins)`);
+          if (bet.status === "won") toast("success", `Pari gagnant ! +${eur(bet.payout)}`);
+          else toast("error", `Pari perdu (${eur(bet.stake)})`);
         }
       }
       renderBets();
@@ -712,7 +713,7 @@
     const teams = el("div", "row-teams");
     const line = (team, cls) => {
       const wrap = el("div", `rteam-line ${cls}`);
-      const crest = crestEl(team, 32);
+      const crest = crestEl(team, 26);
       const score = el("span", "rscore", "");
       wrap.append(crest, el("span", "tname", team.name), score);
       teams.append(wrap);
@@ -824,6 +825,7 @@
     $("#secLive").hidden = live.length === 0;
     $("#secUpcoming").hidden = upcoming.length === 0;
     $("#liveCount").textContent = String(live.length);
+    $("#heroLive").textContent = String(live.length);
     $("#emptyMatches").hidden = visible.length > 0;
     updateNavCounts();
   }
@@ -1044,23 +1046,23 @@
       hint = "Solde insuffisant pour cette mise.";
       blocked = true;
     } else if (stake > MAX_STAKE) {
-      hint = `Mise maximale : ${fmt(MAX_STAKE)} coins.`;
+      hint = `Mise maximale : ${eur(MAX_STAKE)}.`;
       blocked = true;
     }
-    $("#totalStake").textContent = fmt(stake);
+    $("#totalStake").textContent = eur(stake);
     $("#totalOdds").textContent = oddsText;
-    $("#totalPotential").textContent = fmt(potential);
+    $("#totalPotential").textContent = eur(potential);
     $("#slipHint").textContent = hint;
     const btn = $("#placeBtn");
     btn.disabled = !slip.legs.length || stake <= 0 || blocked;
-    btn.textContent = stake > 0 ? `Parier ${fmt(stake)} coins` : "Parier";
+    btn.textContent = stake > 0 ? `Parier ${eur(stake)}` : "Parier";
   }
   function placeAll() {
     const now = Date.now();
     try {
       if (slip.mode === "combo") {
         const bet = placeBet(wallet, game.matches, slip.legs, slip.comboStake, now);
-        toast("success", `Combin\xE9 plac\xE9 \xB7 cote ${bet.odds.toFixed(2)} \xB7 gain possible ${fmt(bet.potential)}`);
+        toast("success", `Combin\xE9 plac\xE9 \xB7 cote ${bet.odds.toFixed(2)} \xB7 gain possible ${eur(bet.potential)}`);
         slip.legs = [];
         slip.comboStake = "";
       } else {
@@ -1125,8 +1127,8 @@
       card.append(row);
     }
     const foot = el("div", "bet-foot");
-    const tail = bet.status === "won" ? `Gain : ${fmt(bet.payout)}` : bet.status === "open" ? `Gain possible : ${fmt(bet.potential)}` : bet.status === "void" ? "Mise rembours\xE9e" : "Mise perdue";
-    foot.append(el("span", "", `Mise ${fmt(bet.stake)} \xB7 Cote ${bet.odds.toFixed(2)}`), el("span", "", tail));
+    const tail = bet.status === "won" ? `Gain : ${eur(bet.payout)}` : bet.status === "open" ? `Gain possible : ${eur(bet.potential)}` : bet.status === "void" ? "Mise rembours\xE9e" : "Mise perdue";
+    foot.append(el("span", "", `Mise ${eur(bet.stake)} \xB7 Cote ${bet.odds.toFixed(2)}`), el("span", "", tail));
     card.append(foot);
     return card;
   }
@@ -1137,7 +1139,7 @@
       stat("Paris en cours", s.open),
       stat("Gagn\xE9s / perdus", `${s.won} / ${s.lost}`),
       stat("Taux de r\xE9ussite", `${s.winRate}%`),
-      stat("B\xE9n\xE9fice net", `${s.profit >= 0 ? "+" : ""}${fmt(s.profit)}`, s.profit >= 0 ? "pos" : "neg")
+      stat("B\xE9n\xE9fice net", `${s.profit >= 0 ? "+" : ""}${eur(s.profit)}`, s.profit >= 0 ? "pos" : "neg")
     );
     const list = $("#betsList");
     list.replaceChildren();
@@ -1213,7 +1215,7 @@
       detailMatchId = null;
     });
     $("#resetBtn").addEventListener("click", () => {
-      if (!confirm("R\xE9initialiser le solde (1 000 coins) et tous les paris ?")) return;
+      if (!confirm("R\xE9initialiser le solde (1 000 \u20AC) et tous les paris ?")) return;
       clearGame(localStorage);
       location.reload();
     });

@@ -1,4 +1,6 @@
-// Écussons générés (couleurs + initiales). Ce ne sont pas les logos officiels des clubs.
+// Écusson de remplacement, utilisé seulement si le logo local du club est absent.
+// Même style pour tous les clubs : carré, cercle aux couleurs du club, initiales. Déterministe (aucun aléatoire).
+// Ce ne sont pas les logos officiels des clubs.
 
 const isLight = (hex) => {
   const h = hex.replace('#', '');
@@ -8,16 +10,16 @@ const isLight = (hex) => {
   return 0.299 * r + 0.587 * g + 0.114 * b > 170;
 };
 
-export function crestSvg(team, size = 34) {
+export function crestSvg(team, size = 26) {
   const [c1, c2] = team.colors;
   const label = team.short.slice(0, 3).toUpperCase();
   const ink = isLight(c1) ? '#111111' : '#FFFFFF';
-  const fontSize = label.length > 2 ? 10 : 12;
-  const height = Math.round((size * 46) / 40);
+  const fontSize = label.length > 2 ? 15 : 19;
   return (
-    `<svg class="crest-svg" viewBox="0 0 40 46" width="${size}" height="${height}" aria-hidden="true">` +
-    `<path d="M20 1 38 7v15c0 12-8 20-18 23C10 42 2 34 2 22V7z" fill="${c1}" stroke="${c2}" stroke-width="3" stroke-linejoin="round"/>` +
-    `<text x="20" y="27" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="${fontSize}" fill="${ink}">${label}</text>` +
+    `<svg class="crest-svg" viewBox="0 0 48 48" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
+    `<circle cx="24" cy="24" r="22" fill="${c1}" stroke="${c2}" stroke-width="3"/>` +
+    `<circle cx="24" cy="24" r="17.5" fill="none" stroke="${ink}" stroke-opacity="0.22" stroke-width="1"/>` +
+    `<text x="24" y="29" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="${fontSize}" fill="${ink}">${label}</text>` +
     `</svg>`
   );
 }
