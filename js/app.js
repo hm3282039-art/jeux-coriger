@@ -125,84 +125,55 @@ function seedFeed() {
 /* Championnats et cartes de match                                     */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* Menu des championnats                                               */
+/* ------------------------------------------------------------------ */
+
+const navRefs = new Map(); // id -> { btn, count, live }
+
+function navItem(id, label) {
+  const btn = el('button', 'nav-item');
+  btn.type = 'button';
+  btn.dataset.league = id;
+  const live = el('span', 'ld');
+  const name = el('span', 'nm', label);
+  const count = el('span', 'n', '0');
+  btn.append(live, name, count);
+  btn.addEventListener('click', () => setFilter(id));
+  navRefs.set(id, { btn, count, live });
+  return btn;
+}
+
 function renderLeagueNav() {
   const nav = $('#leagues');
-  nav.replaceChildren();
-  const options = [{ id: 'ALL', name: 'Tous' }, ...LEAGUES.map((l) => ({ id: l.id, name: l.name }))];
-  for (const opt of options) {
-    const b = el('button', opt.id === filter ? 'chip active' : 'chip', opt.name);
-    b.type = 'button';
-    b.addEventListener('click', () => {
-      filter = opt.id;
-      for (const r of cards.values()) r.el.remove();
-      cards.clear();
-      renderLeagueNav();
-      syncCards(Date.now());
-    });
-    nav.append(b);
-  }
+  nav.replaceChildren(navItem('ALL', 'Tous les matchs'));
+  for (const league of LEAGUES) nav.append(navItem(league.id, league.name));
 }
 
-function createCard(m) {
-  const root = el('article', 'match');
-  root.dataset.id = m.id;
-
-  const head = el('div', 'm-head');
-  head.append(el('span', 'league-tag', m.leagueName));
-  const status = el('span', 'status');
-  head.append(status);
-
-  const body = el('div', 'm-body');
-  const home = el('div', 'team home');
-  const homeCrest = el('span', 'crest');
-  homeCrest.innerHTML = crestSvg(m.home, 46);
-  home.append(homeCrest, el('span', 'tname', m.home.name));
-
-  const score = el('button', 'score');
-  score.type = 'button';
-  score.title = 'Voir la fiche du match';
-  const sh = el('span', 'sh', '0');
-  const sa = el('span', 'sa', '0');
-  score.append(sh, el('span', 'sep', '–'), sa);
-  score.addEventListener('click', () => openDetail(m.id));
-
-  const away = el('div', 'team away');
-  const awayCrest = el('span', 'crest');
-  awayCrest.innerHTML = crestSvg(m.away, 46);
-  away.append(el('span', 'tname', m.away.name), awayCrest);
-  body.append(home, score, away);
-
-  const markets = el('div', 'markets');
-  const odds = {};
-  for (const row of MARKET_ROWS) {
-    const line = el('div', 'mrow');
-    line.append(el('span', 'ml', row.name));
-    const btns = el('div', 'btns');
-    for (const key of row.keys) {
-      const b = el('button', 'odd');
-      b.type = 'button';
-      b.dataset.key = key;
-      b.title = `${SELECTIONS[key].market} · ${SELECTIONS[key].label}`;
-      const ov = el('span', 'ov', '–');
-      b.append(el('span', 'ol', SELECTIONS[key].short), ov);
-      b.addEventListener('click', () => toggleSelection(m.id, key));
-      btns.append(b);
-      odds[key] = { btn: b, ov, shown: undefined };
-    }
-    line.append(btns);
-    markets.append(line);
-  }
-
-  const foot = el('div', 'm-foot');
-  const last = el('span', 'last-event');
-  const details = el('button', 'details-btn', 'Fiche ›');
-  details.type = 'button';
-  details.addEventListener('click', () => openDetail(m.id));
-  foot.append(last, details);
-
-  root.append(head, body, markets, foot);
-  return { el: root, status, sh, sa, last, odds, section: null };
+function setFilter(id) {
+  filter = id;
+  for (const r of cards.values()) r.el.remove();
+  cards.clear();
+  for (const id2 of [...groupElems.keys()]) removeGroup(id2);
+  syncCards(Date.now());
 }
+
+function updateNavCounts() {
+  const active = game.matches.filter((m) => m.status !== 'finished');
+  const update = (id, list) => {
+    const ref = navRefs.get(id);
+    if (!ref) return;
+    ref.count.textContent = String(list.length);
+    ref.live.textContent = list.some(isLive) ? '•' : '';
+    ref.btn.classList.toggle('active', filter === id);
+  };
+  update('ALL', active);
+  for (const league of LEAGUES) update(league.id, active.filter((m) => m.leagueId === league.id));
+}
+
+/* ------------------------------------------------------------------ */
+/* Lignes de matchs                                                    */
+/* ------------------------------------------------------------------ */
 
 function flash(node, dir) {
   node.classList.remove('up', 'down');
@@ -215,24 +186,72 @@ function bumpScore(node, value) {
   node.classList.remove('bump');
   void node.offsetWidth;
   node.classList.add('bump');
-  setTimeout(() => node.classList.remove('bump'), 1200);
+  setTimeout(() => node.classList.remove('bump'), 1000);
 }
 
 function statusFor(m, now) {
-  if (m.status === 'live') return { text: `${m.minute}'`, cls: 'status live' };
-  if (m.status === 'half') return { text: 'MI-TEMPS', cls: 'status half' };
+  if (m.status === 'live') return { text: `${m.minute}'`, cls: 'status live', sub: '' };
+  if (m.status === 'half') return { text: 'MI-TEMPS', cls: 'status half', sub: '' };
   const mins = Math.max(1, Math.ceil((m.kickoffAt - now) / MINUTE_MS));
-  return { text: `${clock.format(new Date(m.kickoffAt))} · dans ${mins} min`, cls: 'status upcoming' };
+  return { text: clock.format(new Date(m.kickoffAt)), cls: 'status upcoming', sub: `dans ${mins} min` };
+}
+
+function createCard(m) {
+  const root = el('div', 'row');
+  root.dataset.id = m.id;
+
+  const time = el('div', 'row-time');
+  const status = el('span', 'status');
+  time.append(status, el('span', 'row-league', m.leagueName));
+
+  const teams = el('div', 'row-teams');
+  const line = (team, cls) => {
+    const wrap = el('div', `rteam-line ${cls}`);
+    const crest = el('span', 'crest');
+    crest.innerHTML = crestSvg(team, 26);
+    const score = el('span', 'rscore', '');
+    wrap.append(crest, el('span', 'tname', team.name), score);
+    teams.append(wrap);
+    return score;
+  };
+  const sh = line(m.home, 'home');
+  const sa = line(m.away, 'away');
+
+  const odds = {};
+  const buttons = [];
+  for (const key of ['1', 'X', '2']) {
+    const b = el('button', 'odd');
+    b.type = 'button';
+    b.dataset.key = key;
+    b.title = `${SELECTIONS[key].label}`;
+    const ov = el('span', 'ov', '–');
+    b.append(el('span', 'ol', key === '1' ? m.home.short : key === '2' ? m.away.short : 'Nul'), ov);
+    b.addEventListener('click', () => toggleSelection(m.id, key));
+    odds[key] = { btn: b, ov, shown: undefined };
+    buttons.push(b);
+  }
+
+  const more = el('button', 'row-more', '+ marchés');
+  more.type = 'button';
+  more.addEventListener('click', () => openDetail(m.id));
+
+  root.append(time, teams, ...buttons, more);
+  return { el: root, status, sh, sa, odds };
 }
 
 function updateCard(r, m, now) {
   const st = statusFor(m, now);
   r.status.textContent = st.text;
   r.status.className = st.cls;
-  if (r.sh.textContent !== String(m.score.home)) bumpScore(r.sh, m.score.home);
-  if (r.sa.textContent !== String(m.score.away)) bumpScore(r.sa, m.score.away);
-  const lastEvent = m.events.filter((e) => e.type !== 'shot').at(-1);
-  r.last.textContent = lastEvent ? lastEvent.text : (m.status === 'scheduled' ? 'Avant-match' : '');
+
+  const showScore = m.status !== 'scheduled';
+  for (const [node, value] of [[r.sh, m.score.home], [r.sa, m.score.away]]) {
+    if (!showScore) {
+      if (node.textContent !== '') node.textContent = '';
+    } else if (node.textContent !== String(value)) {
+      bumpScore(node, value);
+    }
+  }
 
   for (const key of Object.keys(r.odds)) {
     const o = r.odds[key];
@@ -247,10 +266,49 @@ function updateCard(r, m, now) {
   }
 }
 
+const groupElems = new Map(); // leagueId -> { root, list }
+
+function ensureGroup(league) {
+  let g = groupElems.get(league.id);
+  if (!g) {
+    const root = el('div', 'group');
+    const head = el('div', 'group-head');
+    head.append(el('span', '', league.name), el('span', 'country', league.country));
+    const list = el('div', 'rows');
+    root.append(head, list);
+    g = { root, list };
+    groupElems.set(league.id, g);
+    const idx = LEAGUES.findIndex((l) => l.id === league.id);
+    const after = LEAGUES.slice(idx + 1).map((l) => groupElems.get(l.id)).find(Boolean);
+    $('#upcomingList').insertBefore(root, after ? after.root : null);
+  }
+  return g;
+}
+
+function removeGroup(id) {
+  const g = groupElems.get(id);
+  if (g) {
+    g.root.remove();
+    groupElems.delete(id);
+  }
+}
+
+function placeInList(list, container, now) {
+  list.forEach((m, i) => {
+    let r = cards.get(m.id);
+    if (!r) {
+      r = createCard(m);
+      cards.set(m.id, r);
+    }
+    updateCard(r, m, now);
+    if (container.children[i] !== r.el) container.insertBefore(r.el, container.children[i] || null);
+  });
+}
+
 function syncCards(now) {
   const visible = game.matches.filter((m) => m.status !== 'finished' && (filter === 'ALL' || m.leagueId === filter));
   const live = visible.filter(isLive).sort((a, b) => idNum(a) - idNum(b));
-  const upcoming = visible.filter((m) => !isLive(m)).sort((a, b) => a.kickoffAt - b.kickoffAt || idNum(a) - idNum(b));
+  const upcoming = visible.filter((m) => !isLive(m));
 
   const wanted = new Set(visible.map((m) => m.id));
   for (const [id, r] of cards) {
@@ -260,24 +318,27 @@ function syncCards(now) {
     }
   }
 
-  placeInGrid(live, $('#liveGrid'), now);
-  placeInGrid(upcoming, $('#upcomingGrid'), now);
+  placeInList(live, $('#liveList'), now);
+
+  const withUpcoming = new Set();
+  for (const league of LEAGUES) {
+    const list = upcoming
+      .filter((m) => m.leagueId === league.id)
+      .sort((a, b) => a.kickoffAt - b.kickoffAt || idNum(a) - idNum(b));
+    if (!list.length) {
+      removeGroup(league.id);
+      continue;
+    }
+    withUpcoming.add(league.id);
+    placeInList(list, ensureGroup(league).list, now);
+  }
+  for (const id of [...groupElems.keys()]) if (!withUpcoming.has(id)) removeGroup(id);
+
   $('#secLive').hidden = live.length === 0;
   $('#secUpcoming').hidden = upcoming.length === 0;
   $('#liveCount').textContent = String(live.length);
   $('#emptyMatches').hidden = visible.length > 0;
-}
-
-function placeInGrid(list, grid, now) {
-  list.forEach((m, i) => {
-    let r = cards.get(m.id);
-    if (!r) {
-      r = createCard(m);
-      cards.set(m.id, r);
-    }
-    updateCard(r, m, now);
-    if (grid.children[i] !== r.el) grid.insertBefore(r.el, grid.children[i] || null);
-  });
+  updateNavCounts();
 }
 
 function syncSelectedMarks() {
@@ -326,7 +387,10 @@ function renderDetail() {
   const sc = el('div', 'd-score');
   sc.append(el('span', '', String(m.score.home)), el('span', 'sep', '–'), el('span', '', String(m.score.away)));
   head.append(h, sc, a);
-  body.append(head, el('div', `${st.cls} d-status`, st.text));
+  const statusLine = el('div', 'd-status');
+  statusLine.append(el('span', st.cls, st.text));
+  if (st.sub) statusLine.append(el('span', 'muted', st.sub));
+  body.append(head, statusLine);
 
   if (m.status !== 'finished') {
     const odds = el('div', 'd-odds');
