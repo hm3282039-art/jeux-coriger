@@ -29,6 +29,17 @@ npm install     # une seule fois (installe esbuild)
 npm run build   # met à jour js/bundle.js
 ```
 
+## Logos (local, non versionnés)
+
+Pour afficher de vrais écussons sur ta machine, place une image par club dans le dossier `logos/`
+(créé à la racine du projet), nommée avec l'identifiant du club, en PNG transparent de préférence :
+
+- `logos/ARS.png` (Arsenal), `logos/RMA.png` (Real Madrid), `logos/PSG.png` (PSG), etc.
+- Identifiants : voir `js/data/leagues.js` (premier paramètre de chaque club).
+
+Le dossier `logos/` est ignoré par Git : ces images ne sont jamais poussées dans le dépôt.
+Si un logo manque, l'écusson généré s'affiche à la place. Après ajout, recharge la page.
+
 ## Tests
 
 Aucune dépendance à installer (Node.js 18+ suffit) :

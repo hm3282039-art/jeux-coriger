@@ -8,6 +8,20 @@ import {
   BetError, MAX_LEGS, MAX_COMBO_ODDS, MAX_STAKE,
 } from './core/betting.js';
 import { crestSvg } from './core/crest.js';
+
+// Logo local (dossier logos/, ignoré par Git) si présent, sinon écusson généré.
+function crestEl(team, size) {
+  const wrap = el('span', 'crest');
+  wrap.style.width = `${size}px`;
+  wrap.style.height = `${Math.round((size * 46) / 40)}px`;
+  const img = new Image(size, Math.round((size * 46) / 40));
+  img.alt = '';
+  img.className = 'crest-img';
+  img.onerror = () => { wrap.innerHTML = crestSvg(team, size); };
+  img.src = `logos/${team.id}.png`;
+  wrap.append(img);
+  return wrap;
+}
 import { saveGame, loadGame, clearGame } from './core/store.js';
 
 const TICK_MS = 1000;
@@ -207,8 +221,7 @@ function createCard(m) {
   const teams = el('div', 'row-teams');
   const line = (team, cls) => {
     const wrap = el('div', `rteam-line ${cls}`);
-    const crest = el('span', 'crest');
-    crest.innerHTML = crestSvg(team, 32);
+    const crest = crestEl(team, 32);
     const score = el('span', 'rscore', '');
     wrap.append(crest, el('span', 'tname', team.name), score);
     teams.append(wrap);
@@ -377,12 +390,10 @@ function renderDetail() {
 
   const head = el('div', 'd-head');
   const h = el('div', 'd-team');
-  const hc = el('span', 'crest');
-  hc.innerHTML = crestSvg(m.home, 64);
+  const hc = crestEl(m.home, 64);
   h.append(hc, el('span', 'd-name', m.home.name));
   const a = el('div', 'd-team');
-  const ac = el('span', 'crest');
-  ac.innerHTML = crestSvg(m.away, 64);
+  const ac = crestEl(m.away, 64);
   a.append(el('span', 'd-name', m.away.name), ac);
   const sc = el('div', 'd-score');
   sc.append(el('span', '', String(m.score.home)), el('span', 'sep', '–'), el('span', '', String(m.score.away)));
