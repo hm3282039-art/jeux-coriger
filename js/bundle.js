@@ -699,7 +699,7 @@
     const line = (team, cls) => {
       const wrap = el("div", `rteam-line ${cls}`);
       const crest = el("span", "crest");
-      crest.innerHTML = crestSvg(team, 26);
+      crest.innerHTML = crestSvg(team, 32);
       const score = el("span", "rscore", "");
       wrap.append(crest, el("span", "tname", team.name), score);
       teams.append(wrap);
@@ -715,7 +715,7 @@
       b.dataset.key = key;
       b.title = `${SELECTIONS[key].label}`;
       const ov = el("span", "ov", "\u2013");
-      b.append(el("span", "ol", key === "1" ? m.home.short : key === "2" ? m.away.short : "Nul"), ov);
+      b.append(el("span", "ol", SELECTIONS[key].short), ov);
       b.addEventListener("click", () => toggleSelection(m.id, key));
       odds[key] = { btn: b, ov, shown: void 0 };
       buttons.push(b);

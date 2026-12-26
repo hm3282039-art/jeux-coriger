@@ -176,7 +176,7 @@ button { font: inherit; }
 .row-league { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .row-teams { display: grid; gap: 6px; min-width: 0; }
-.rteam-line { display: grid; grid-template-columns: 26px minmax(0, 1fr) 28px; align-items: center; gap: 8px; min-width: 0; }
+.rteam-line { display: grid; grid-template-columns: 32px minmax(0, 1fr) 28px; align-items: center; gap: 8px; min-width: 0; }
 .crest { display: inline-flex; }
 .tname { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rscore {
