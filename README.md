@@ -18,13 +18,16 @@ Les matchs se jouent **en temps réel** : 1 minute de match = 1 minute réelle, 
 
 ## Lancer le jeu
 
-Le projet utilise des modules JavaScript : il faut le servir via HTTP (ouvrir le fichier directement ne suffit pas).
+- **Le plus simple** : double-cliquer sur `index.html` (fonctionne directement dans le navigateur).
+- Ou avec un serveur local : `npm start`, puis http://localhost:8080
+
+La page charge `js/bundle.js`, un fichier unique généré à partir de `js/app.js`.
+Après une modification de `js/`, régénérer le bundle :
 
 ```bash
-npm start            # http://localhost:8080
+npm install     # une seule fois (installe esbuild)
+npm run build   # met à jour js/bundle.js
 ```
-
-Ou sans npm : `python3 -m http.server 8080`.
 
 ## Tests
 
@@ -41,7 +44,8 @@ Les tests couvrent les cotes, le règlement des paris, les combinés, les refus 
 ```
 index.html            page principale
 css/style.css         thème et mise en page
-js/app.js             interface : rendu, ticket, onglets, boucle de jeu
+js/app.js             interface : rendu, ticket, onglets, boucle de jeu (source)
+js/bundle.js          version compilée de app.js, utilisée par index.html (générée par npm run build)
 js/data/leagues.js    clubs, couleurs, notes et joueurs (données modifiables)
 js/core/engine.js     simulation en temps réel, événements, cycle des journées
 js/core/markets.js    modèle de cotes, marchés et règlement des sélections

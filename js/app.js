@@ -111,6 +111,16 @@ function addFeed(ev) {
   while (list.children.length > FEED_MAX) list.lastElementChild.remove();
 }
 
+/** Pré-remplit le fil avec les derniers événements des matchs en cours. */
+function seedFeed() {
+  const events = game.matches
+    .filter(isLive)
+    .flatMap((m) => m.events.filter((e) => e.type !== 'shot'))
+    .sort((a, b) => a.minute - b.minute)
+    .slice(-15);
+  for (const ev of events) addFeed(ev); // addFeed insère en haut : le plus récent reste en tête
+}
+
 /* ------------------------------------------------------------------ */
 /* Championnats et cartes de match                                     */
 /* ------------------------------------------------------------------ */
@@ -729,6 +739,7 @@ function boot() {
     applyResult(tick(game, now), true);
   }
 
+  seedFeed();
   bindStatic();
   renderLeagueNav();
   syncCards(now);

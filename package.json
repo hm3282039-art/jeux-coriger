@@ -5,7 +5,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "esbuild js/app.js --bundle --format=iife --target=es2019 --outfile=js/bundle.js",
     "start": "python3 -m http.server 8080 --bind 0.0.0.0",
     "test": "node --test tests/markets.test.js tests/engine.test.js tests/betting.test.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
   }
 }
