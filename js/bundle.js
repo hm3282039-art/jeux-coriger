@@ -150,12 +150,22 @@
     O: { market: "Plus / moins 2,5 buts", label: "Plus de 2,5 buts", short: "+2,5" },
     U: { market: "Plus / moins 2,5 buts", label: "Moins de 2,5 buts", short: "-2,5" },
     Y: { market: "Les deux \xE9quipes marquent", label: "Oui", short: "Oui" },
-    N: { market: "Les deux \xE9quipes marquent", label: "Non", short: "Non" }
+    N: { market: "Les deux \xE9quipes marquent", label: "Non", short: "Non" },
+    DC1X: { market: "Double chance", label: "Domicile ou nul", short: "1X" },
+    DC12: { market: "Double chance", label: "Domicile ou ext\xE9rieur", short: "12" },
+    DCX2: { market: "Double chance", label: "Nul ou ext\xE9rieur", short: "X2" },
+    O15: { market: "Plus / moins 1,5 but", label: "Plus de 1,5 but", short: "+1,5" },
+    U15: { market: "Plus / moins 1,5 but", label: "Moins de 1,5 but", short: "-1,5" },
+    O35: { market: "Plus / moins 3,5 buts", label: "Plus de 3,5 buts", short: "+3,5" },
+    U35: { market: "Plus / moins 3,5 buts", label: "Moins de 3,5 buts", short: "-3,5" }
   };
   var MARKET_ROWS = [
     { name: "R\xE9sultat", keys: ["1", "X", "2"] },
     { name: "2,5 buts", keys: ["O", "U"] },
-    { name: "Les 2 marquent", keys: ["Y", "N"] }
+    { name: "Les 2 marquent", keys: ["Y", "N"] },
+    { name: "Double chance", keys: ["DC1X", "DC12", "DCX2"] },
+    { name: "1,5 but", keys: ["O15", "U15"] },
+    { name: "3,5 buts", keys: ["O35", "U35"] }
   ];
   var round2 = (x) => Math.round(x * 100) / 100;
   var clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -180,7 +190,7 @@
       ph.push(poisson(k, lamHome));
       pa.push(poisson(k, lamAway));
     }
-    const p = { "1": 0, X: 0, "2": 0, O: 0, Y: 0 };
+    const p = { "1": 0, X: 0, "2": 0, O: 0, Y: 0, O15: 0, O35: 0 };
     let total = 0;
     for (let i = 0; i < K; i++) {
       for (let j = 0; j < K; j++) {
@@ -193,10 +203,21 @@
         else p["2"] += w;
         if (h + a > 2.5) p.O += w;
         if (h > 0 && a > 0) p.Y += w;
+        if (h + a > 1.5) p.O15 += w;
+        if (h + a > 3.5) p.O35 += w;
       }
     }
     for (const k of Object.keys(p)) p[k] /= total;
-    return { ...p, U: 1 - p.O, N: 1 - p.Y };
+    return {
+      ...p,
+      U: 1 - p.O,
+      N: 1 - p.Y,
+      U15: 1 - p.O15,
+      U35: 1 - p.O35,
+      DC1X: p["1"] + p.X,
+      DC12: p["1"] + p["2"],
+      DCX2: p.X + p["2"]
+    };
   }
   function priceFromProbability(prob) {
     const raw = (1 - MARGIN) / Math.max(prob, 1e-9);
@@ -228,6 +249,20 @@
         return home + away < 2.5;
       case "Y":
         return home > 0 && away > 0;
+      case "DC1X":
+        return home >= away;
+      case "DC12":
+        return home !== away;
+      case "DCX2":
+        return away >= home;
+      case "O15":
+        return home + away > 1.5;
+      case "U15":
+        return home + away < 1.5;
+      case "O35":
+        return home + away > 3.5;
+      case "U35":
+        return home + away < 3.5;
       case "N":
         return !(home > 0 && away > 0);
       default:
