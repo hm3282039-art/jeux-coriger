@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BetLive · Paris sportifs (fictif)</title>
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
-<body>
+<body data-view="home">
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true">B</span>
@@ -15,7 +15,8 @@
     </div>
 
     <nav class="top-tabs" role="tablist">
-      <button class="tab active" data-tab="matches" role="tab" type="button">Paris sportifs <span id="liveCount" class="live-count">0</span></button>
+      <button class="tab active" data-tab="home" role="tab" type="button">Accueil</button>
+      <button class="tab" data-tab="matches" role="tab" type="button">Paris sportifs <span id="liveCount" class="live-count">0</span></button>
       <button class="tab" data-tab="bets" role="tab" type="button">Mes paris <span id="openCount" class="count"></span></button>
       <button class="tab" data-tab="results" role="tab" type="button">Résultats</button>
     </nav>
@@ -38,6 +39,14 @@
 
     <main class="main">
       <div id="view-matches">
+        <section class="hero" aria-label="Bienvenue">
+          <div>
+            <div class="hero-eyebrow">Simulation en temps réel · Monnaie virtuelle</div>
+            <h1>Les matchs se jouent en direct</h1>
+            <p>1 minute de jeu = 1 minute réelle. Choisis une cote, compose ton ticket et suis le score. Coins fictifs uniquement.</p>
+          </div>
+          <button id="heroAll" class="hero-cta" type="button">Voir tous les matchs →</button>
+        </section>
         <section id="secLive" class="section">
           <div class="section-head"><span class="live-dot"></span>En direct</div>
           <div id="liveList" class="rows"></div>
@@ -115,6 +124,6 @@
   </dialog>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
-  <script src="js/bundle.js?v=4"></script>
+  <script src="js/bundle.js?v=6"></script>
 </body>
 </html>

@@ -741,12 +741,13 @@ function renderResults() {
 }
 
 function setTab(name) {
+  document.body.dataset.view = name;
   document.querySelectorAll('.tab').forEach((t) => {
     const on = t.dataset.tab === name;
     t.classList.toggle('active', on);
     t.setAttribute('aria-selected', String(on));
   });
-  $('#view-matches').hidden = name !== 'matches';
+  $('#view-matches').hidden = name !== 'matches' && name !== 'home';
   $('#view-bets').hidden = name !== 'bets';
   $('#view-results').hidden = name !== 'results';
 }
@@ -775,6 +776,7 @@ function toast(type, message) {
 
 function bindStatic() {
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
+  $('#heroAll').addEventListener('click', () => setTab('matches'));
   $('#modeSingle').addEventListener('click', () => setMode('single'));
   $('#modeCombo').addEventListener('click', () => setMode('combo'));
   $('#comboStake').addEventListener('input', (e) => {
