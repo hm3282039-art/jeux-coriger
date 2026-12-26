@@ -116,11 +116,37 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Mise en page ---------- */
 .app {
-  display: grid; grid-template-columns: 220px minmax(0, 1fr) 340px; gap: 18px;
+  display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px;
   align-items: start; padding: 18px; max-width: 1480px; margin: 0 auto;
 }
 .sidebar { position: sticky; top: 88px; }
-.slip-col { position: sticky; top: 88px; display: grid; gap: 16px; }
+/* Ticket : tiroir latéral ouvert par le bouton flottant */
+.slip-col {
+  position: fixed; top: 0; right: 0; z-index: 45;
+  width: min(380px, 100vw); height: 100vh; overflow-y: auto;
+  display: grid; align-content: start; gap: 16px; padding: 18px;
+  background: var(--bg-deep); border-left: 1px solid var(--line);
+  box-shadow: -20px 0 50px rgba(0, 0, 0, 0.5);
+  transform: translateX(105%); transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+body.ticket-open .slip-col { transform: none; }
+.ticket-close { margin-left: auto; }
+.ticket-fab {
+  position: fixed; right: 20px; bottom: 20px; z-index: 40;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 14px 20px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink);
+  font-weight: 900; font-size: 15px; letter-spacing: 0.02em;
+  box-shadow: 0 12px 30px var(--accent-glow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.ticket-fab:hover { transform: translateY(-2px); box-shadow: 0 16px 36px var(--accent-glow); }
+.fab-count {
+  min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
+  display: inline-grid; place-items: center; background: var(--accent-ink); color: var(--accent);
+  font-size: 12px; font-variant-numeric: tabular-nums;
+}
+body.ticket-open .ticket-fab { opacity: 0; pointer-events: none; }
 .main { min-width: 0; }
 
 /* Menu des sports */
@@ -548,7 +574,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1320px) {
-  .app { grid-template-columns: minmax(0, 1fr) 320px; }
+  .app { grid-template-columns: minmax(0, 1fr); }
   .sidebar { display: none; }
 }
 @media (max-width: 1100px) {
@@ -560,7 +586,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 }
 @media (max-width: 860px) {
   .app { grid-template-columns: 1fr; padding: 14px; }
-  .slip-col { position: static; }
+  .slip-col { width: 100vw; }
   .topbar { height: auto; flex-wrap: wrap; padding: 10px 14px; gap: 10px; }
   .top-tabs { order: 3; width: 100%; overflow-x: auto; }
   .tab { padding: 10px 12px; white-space: nowrap; }

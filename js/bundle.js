@@ -951,6 +951,8 @@
   }
   function renderSlip() {
     var _a;
+    const fab = document.getElementById("fabCount");
+    if (fab) fab.textContent = String(slip.legs.length);
     const box = $("#legs");
     box.replaceChildren();
     if (!slip.legs.length) {
@@ -1190,6 +1192,12 @@
   function bindStatic() {
     document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => setTab(t.dataset.tab)));
     $("#heroAll").addEventListener("click", () => setTab("matches"));
+    const setTicket = (open) => {
+      document.body.classList.toggle("ticket-open", open);
+      $("#ticketFab").setAttribute("aria-expanded", String(open));
+    };
+    $("#ticketFab").addEventListener("click", () => setTicket(!document.body.classList.contains("ticket-open")));
+    $("#ticketClose").addEventListener("click", () => setTicket(false));
     $("#modeSingle").addEventListener("click", () => setMode("single"));
     $("#modeCombo").addEventListener("click", () => setMode("combo"));
     $("#comboStake").addEventListener("input", (e) => {

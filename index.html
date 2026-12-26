@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BetLive · Paris sportifs (fictif)</title>
-  <link rel="stylesheet" href="css/style.css?v=6">
+  <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body data-view="home">
   <header class="topbar">
@@ -74,10 +74,11 @@
       </footer>
     </main>
 
-    <aside class="slip-col">
+    <aside class="slip-col" id="ticketPanel">
       <section class="card slip" aria-label="Ticket de pari">
         <header class="slip-head">
           <h2>Ticket</h2>
+          <button id="ticketClose" class="x big ticket-close" type="button" aria-label="Fermer le ticket">×</button>
           <div class="seg" role="group" aria-label="Type de pari">
             <button id="modeSingle" class="seg-btn active" type="button" aria-pressed="true">Simple</button>
             <button id="modeCombo" class="seg-btn" type="button" aria-pressed="false">Combiné</button>
@@ -108,7 +109,7 @@
         <button id="placeBtn" class="btn-primary" type="button" disabled>Parier</button>
       </section>
 
-      <section class="card feed" aria-label="Fil en direct">
+      <section class="card feed" aria-label="Fil en direct" hidden>
         <h2><span class="live-dot"></span>Événements en direct</h2>
         <ol id="feed" class="feed-list"></ol>
       </section>
@@ -123,7 +124,10 @@
     <div id="detailBody" class="detail-body"></div>
   </dialog>
 
+  <button id="ticketFab" class="ticket-fab" type="button" aria-expanded="false" aria-controls="ticketPanel">
+    <span>Ticket</span><span id="fabCount" class="fab-count">0</span>
+  </button>
   <div id="toasts" class="toasts" aria-live="polite"></div>
-  <script src="js/bundle.js?v=6"></script>
+  <script src="js/bundle.js?v=7"></script>
 </body>
 </html>
