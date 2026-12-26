@@ -1,7 +1,7 @@
 # BetLive · paris sportifs fictifs en direct
 
 Simulateur de paris sportifs **fictif** : monnaie virtuelle uniquement (1 000 coins au départ), aucun pari ni gain réel.
-Les matchs se jouent en direct, les cotes bougent selon le score et le temps restant.
+Les matchs se jouent **en temps réel** : 1 minute de match = 1 minute réelle, avec une pause de 15 minutes à la mi-temps. Les cotes bougent selon le score et le temps restant.
 
 ## Fonctionnalités
 
@@ -12,12 +12,13 @@ Les matchs se jouent en direct, les cotes bougent selon le score et le temps res
 - **Règlement automatique** en fin de match ; un combiné est perdu dès qu'une jambe perd.
 - **Fil en direct** des événements (buts, cartons, mi-temps, fins de match).
 - **Statistiques** : paris en cours, gagnés / perdus, taux de réussite, bénéfice net.
-- **Sauvegarde locale** (localStorage) : le solde, les paris et les matchs reprennent au retour sur la page.
-- Vitesse de simulation ×0,5 / ×1 / ×2 / ×4.
+- **Temps réel** : les matchs continuent même si la page est fermée ; au retour, le temps écoulé est rattrapé automatiquement.
+- **Sauvegarde locale** (localStorage) : le solde, les paris et les matchs sont conservés.
+- **Fiche de match** : score, cotes et chronologie complète (clic sur le score ou « Fiche »).
 
 ## Lancer le jeu
 
-Le projet utilise des modules JavaScript : il faut le servir via HTTP (un simple ouverture du fichier ne suffit pas).
+Le projet utilise des modules JavaScript : il faut le servir via HTTP (ouvrir le fichier directement ne suffit pas).
 
 ```bash
 npm start            # http://localhost:8080
@@ -33,7 +34,7 @@ Aucune dépendance à installer (Node.js 18+ suffit) :
 npm test
 ```
 
-Les tests couvrent les cotes, le règlement des paris, les combinés, les refus de pari et la cohérence de la simulation.
+Les tests couvrent les cotes, le règlement des paris, les combinés, les refus de pari, la mi-temps et la cohérence de la simulation en temps réel.
 
 ## Structure
 
@@ -42,7 +43,7 @@ index.html            page principale
 css/style.css         thème et mise en page
 js/app.js             interface : rendu, ticket, onglets, boucle de jeu
 js/data/leagues.js    clubs, couleurs, notes et joueurs (données modifiables)
-js/core/engine.js     simulation des matchs, événements, cycle des journées
+js/core/engine.js     simulation en temps réel, événements, cycle des journées
 js/core/markets.js    modèle de cotes, marchés et règlement des sélections
 js/core/betting.js    portefeuille, validation des paris, règlement, statistiques
 js/core/crest.js      écussons générés (couleurs et initiales)

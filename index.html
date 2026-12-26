@@ -19,12 +19,6 @@
       <span class="muted">coins</span>
     </div>
     <div class="controls">
-      <div class="seg" id="speedSeg" role="group" aria-label="Vitesse de simulation">
-        <button class="seg-btn" data-speed="0.5" type="button">×0,5</button>
-        <button class="seg-btn active" data-speed="1" type="button">×1</button>
-        <button class="seg-btn" data-speed="2" type="button">×2</button>
-        <button class="seg-btn" data-speed="4" type="button">×4</button>
-      </div>
       <button id="resetBtn" class="btn-ghost" type="button">Réinitialiser</button>
     </div>
   </header>
@@ -34,13 +28,20 @@
   <main class="layout">
     <section class="board">
       <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="matches" role="tab" type="button">Matchs en direct</button>
+        <button class="tab active" data-tab="matches" role="tab" type="button">Paris sportifs <span id="liveCount" class="live-count">0</span></button>
         <button class="tab" data-tab="bets" role="tab" type="button">Mes paris <span id="openCount" class="count"></span></button>
         <button class="tab" data-tab="results" role="tab" type="button">Résultats</button>
       </div>
 
       <div id="view-matches">
-        <div id="matchGrid" class="match-grid"></div>
+        <section id="secLive" class="section">
+          <h3 class="section-title"><span class="live-dot"></span>En direct</h3>
+          <div id="liveGrid" class="match-grid"></div>
+        </section>
+        <section id="secUpcoming" class="section">
+          <h3 class="section-title">À venir</h3>
+          <div id="upcomingGrid" class="match-grid"></div>
+        </section>
         <p id="emptyMatches" class="muted" hidden>Aucun match pour ce championnat.</p>
       </div>
 
@@ -96,10 +97,18 @@
   </main>
 
   <footer class="footer">
-    BetLive est un jeu de simulation : monnaie virtuelle uniquement, aucun gain réel, aucun pari réel.
+    BetLive est un jeu de simulation en temps réel (1 minute de jeu = 1 minute réelle) : monnaie virtuelle uniquement, aucun gain réel, aucun pari réel.
     Les cotes sont générées par un modèle et ne garantissent aucun résultat.
     Noms de clubs et de joueurs utilisés à titre illustratif ; données non officielles.
   </footer>
+
+  <dialog id="detail" class="detail">
+    <div class="detail-top">
+      <h2>Fiche du match</h2>
+      <button id="detailClose" class="x big" type="button" aria-label="Fermer">×</button>
+    </div>
+    <div id="detailBody" class="detail-body"></div>
+  </dialog>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <script type="module" src="js/app.js"></script>

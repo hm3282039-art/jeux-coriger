@@ -1,14 +1,18 @@
-// Moteur de simulation : matchs en direct, événements et cycle des journées.
-// Une itération de tick() = 1 minute de jeu. L'appelant règle la vitesse.
+// Moteur de simulation en TEMPS RÉEL : 1 minute de match = 1 minute réelle.
+// L'état d'un match dépend de l'horloge (kickoffAt) : il rattrape tout seul le temps écoulé,
+// même si la page a été fermée entre-temps.
 
 import { LEAGUES } from '../data/leagues.js';
 import { MATCH_LENGTH, expectedGoals, computeOdds } from './markets.js';
 
-export const ACTIVE_PER_LEAGUE = 3;   // matchs actifs (en cours ou à venir) par championnat
+export const MINUTE_MS = 60_000;
+export const ACTIVE_PER_LEAGUE = 3;   // matchs actifs (à venir ou en cours) par championnat
 export const KEEP_FINISHED = 12;      // résultats conservés
-const KICKOFF_MIN = 25;               // délai avant coup d'envoi (en ticks)
-const KICKOFF_MAX = 150;
-const HALF_TIME = 45;
+export const HALF_TIME_AT = 45;       // fin de la 1re mi-temps (minute de jeu)
+export const BREAK_MINUTES = 15;      // pause de la mi-temps, en minutes réelles
+const PREMATCH_MIN = 2;               // délai avant coup d'envoi d'un match à venir (minutes)
+const PREMATCH_MAX = 25;
+const EVENTS_KEEP = 200;
 const SHOT_RATE = 0.03;
 const YELLOW_RATE = 0.008;
 const RED_RATE = 0.0006;
@@ -20,6 +24,16 @@ export function createGame() {
   return { matches: [], seq: 0 };
 }
 
+/**
+ * Minute de jeu affichée après `elapsed` minutes réelles depuis le coup d'envoi.
+ * 0-45 : jeu, 45-60 : pause, 61-105 : 2e mi-temps (minutes 46 à 90).
+ */
+export function gameMinuteAt(elapsed) {
+  if (elapsed < HALF_TIME_AT) return Math.max(0, elapsed);
+  if (elapsed < HALF_TIME_AT + BREAK_MINUTES) return HALF_TIME_AT;
+  return Math.min(MATCH_LENGTH, elapsed - BREAK_MINUTES);
+}
+
 function emit(match, type, text, out) {
   const ev = {
     matchId: match.id,
@@ -29,7 +43,7 @@ function emit(match, type, text, out) {
     text,
   };
   match.events.push(ev);
-  if (match.events.length > 20) match.events.shift();
+  if (match.events.length > EVENTS_KEEP) match.events.shift();
   if (out) out.push(ev);
   return ev;
 }
@@ -52,11 +66,7 @@ function teamView(club) {
   return { id: club.id, name: club.name, short: club.short, colors: club.colors, players: club.players, rating: club.rating };
 }
 
-/**
- * Crée un match pour un championnat.
- * status 'live' + warm=true : le match démarre déjà avancé (score réaliste).
- */
-export function createMatch(game, league, rng, status, warm = false) {
+export function createMatch(game, league, rng, status, kickoffAt) {
   const busy = new Set();
   for (const m of game.matches) {
     if (m.status !== 'finished') {
@@ -78,9 +88,9 @@ export function createMatch(game, league, rng, status, warm = false) {
     home: teamView(home),
     away: teamView(away),
     lam: expectedGoals(home.rating, away.rating),
-    status,
+    status,            // 'scheduled' | 'live' | 'half' | 'finished'
+    kickoffAt,
     minute: 0,
-    countdown: 0,
     score: { home: 0, away: 0 },
     events: [],
     odds: {},
@@ -88,38 +98,35 @@ export function createMatch(game, league, rng, status, warm = false) {
     finishedSeq: null,
     result: null,
   };
-
-  if (status === 'scheduled') {
-    match.countdown = randInt(rng, KICKOFF_MIN, KICKOFF_MAX);
-  } else if (warm) {
-    const minutes = randInt(rng, 1, 70);
-    for (let i = 1; i <= minutes; i++) {
-      match.minute = i;
-      simulateMinute(match, rng, null);
-    }
-  }
-
   match.odds = computeOdds(match);
   match.prevOdds = { ...match.odds };
   return match;
 }
 
 /** Complète chaque championnat jusqu'à ACTIVE_PER_LEAGUE matchs actifs. */
-export function refill(game, rng, warm = false) {
+export function refill(game, now, rng, seed = false) {
   for (const league of LEAGUES) {
     const active = game.matches.filter((m) => m.leagueId === league.id && m.status !== 'finished');
     while (active.length < ACTIVE_PER_LEAGUE) {
-      const hasLive = active.some((m) => m.status === 'live');
-      const m = createMatch(game, league, rng, hasLive ? 'scheduled' : 'live', warm);
-      if (!m) break;
-      game.matches.push(m);
-      active.push(m);
+      const hasLive = active.some((m) => m.status === 'live' || m.status === 'half');
+      let match;
+      if (seed && !hasLive) {
+        // match déjà en cours : le rattrapage du temps se fait dans tick()
+        match = createMatch(game, league, rng, 'live', now - randInt(rng, 1, 70) * MINUTE_MS);
+      } else if (hasLive) {
+        match = createMatch(game, league, rng, 'scheduled', now + randInt(rng, PREMATCH_MIN, PREMATCH_MAX) * MINUTE_MS);
+      } else {
+        match = createMatch(game, league, rng, 'scheduled', now);
+      }
+      if (!match) break;
+      game.matches.push(match);
+      active.push(match);
     }
   }
 }
 
-export function seedMatchday(game, rng = Math.random) {
-  refill(game, rng, true);
+export function seedMatchday(game, now = Date.now(), rng = Math.random) {
+  refill(game, now, rng, true);
 }
 
 function trimFinished(game) {
@@ -132,30 +139,41 @@ function trimFinished(game) {
   }
 }
 
-/** Avance le jeu d'une minute. Retourne les événements et les matchs terminés. */
-export function tick(game, rng = Math.random) {
+/**
+ * Fait avancer tous les matchs jusqu'à l'instant `now` (ms).
+ * Appelé régulièrement par l'interface ; rattrape le temps écoulé si besoin.
+ */
+export function tick(game, now = Date.now(), rng = Math.random) {
   const events = [];
   const finished = [];
 
   for (const m of game.matches) {
+    if (m.status === 'finished') continue;
+
     if (m.status === 'scheduled') {
-      m.countdown -= 1;
-      if (m.countdown <= 0) {
-        m.status = 'live';
-        m.minute = 0;
-        emit(m, 'kickoff', "Coup d'envoi", events);
-      }
-    } else if (m.status === 'live') {
+      if (now < m.kickoffAt) continue;
+      m.status = 'live';
+      emit(m, 'kickoff', "Coup d'envoi", events);
+    }
+
+    const elapsed = Math.floor((now - m.kickoffAt) / MINUTE_MS);
+    const target = gameMinuteAt(elapsed);
+    while (m.minute < target) {
       m.minute += 1;
       simulateMinute(m, rng, events);
-      if (m.minute === HALF_TIME) emit(m, 'half', 'Mi-temps', events);
-      if (m.minute >= MATCH_LENGTH) {
-        m.status = 'finished';
-        m.finishedSeq = ++game.seq;
-        m.result = { home: m.score.home, away: m.score.away };
-        emit(m, 'end', `Fin du match · ${m.score.home}-${m.score.away}`, events);
-        finished.push(m);
-      }
+      if (m.minute === HALF_TIME_AT) emit(m, 'half', 'Mi-temps', events);
+      if (m.minute === HALF_TIME_AT + 1) emit(m, 'kickoff2', 'Reprise du jeu', events);
+    }
+
+    if (m.minute >= MATCH_LENGTH) {
+      m.status = 'finished';
+      m.finishedSeq = ++game.seq;
+      m.result = { home: m.score.home, away: m.score.away };
+      emit(m, 'end', `Fin du match · ${m.score.home}-${m.score.away}`, events);
+      finished.push(m);
+    } else {
+      const inBreak = elapsed >= HALF_TIME_AT && elapsed < HALF_TIME_AT + BREAK_MINUTES;
+      m.status = inBreak ? 'half' : 'live';
     }
   }
 
@@ -166,7 +184,7 @@ export function tick(game, rng = Math.random) {
     }
   }
 
-  refill(game, rng);
+  refill(game, now, rng);
   trimFinished(game);
   return { events, finished };
 }

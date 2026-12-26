@@ -1,7 +1,7 @@
-// Interface BetLive : rendu DOM, ticket de pari, onglets et boucle de simulation.
+// Interface BetLive : rendu DOM, ticket de pari, onglets, fiche de match et horloge temps réel.
 
 import { LEAGUES } from './data/leagues.js';
-import { createGame, seedMatchday, tick } from './core/engine.js';
+import { createGame, seedMatchday, tick, MINUTE_MS } from './core/engine.js';
 import { SELECTIONS, MARKET_ROWS, round2 } from './core/markets.js';
 import {
   createWallet, placeBet, settleFinishedMatch, refundMissing, summarize,
@@ -10,17 +10,17 @@ import {
 import { crestSvg } from './core/crest.js';
 import { saveGame, loadGame, clearGame } from './core/store.js';
 
-const BASE_TICK_MS = 1000;
-const SPEEDS = [0.5, 1, 2, 4];
-const MAX_CATCH_UP = 300;   // ticks rejoués au retour sur la page (plafonné)
-const MAX_SLIP_LEGS = 12;   // en mode simple
+const TICK_MS = 1000;
+const MAX_SLIP_LEGS = 12;
 const FEED_MAX = 60;
 const SAVE_EVERY = 5;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const fmt = (n) => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+const clock = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const keyOf = (matchId, selection) => `${matchId}|${selection}`;
 const idNum = (m) => parseInt(m.id.slice(1), 10);
+const isLive = (m) => m.status === 'live' || m.status === 'half';
 
 function el(tag, cls, text) {
   const node = document.createElement(tag);
@@ -31,10 +31,9 @@ function el(tag, cls, text) {
 
 let game;
 let wallet;
-let speed = 1;
-let timer = null;
 let tickCount = 0;
 let filter = 'ALL';
+let detailMatchId = null;
 const slip = { mode: 'single', legs: [], stakes: {}, comboStake: '' };
 const cards = new Map();
 
@@ -46,7 +45,7 @@ function persist() {
   try {
     saveGame(localStorage, { matches: game.matches, seq: game.seq, wallet });
   } catch {
-    // stockage indisponible (mode privé, quota) : le jeu continue sans sauvegarde
+    // stockage indisponible : le jeu continue sans sauvegarde
   }
 }
 
@@ -60,16 +59,18 @@ function legOdds(leg) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Boucle de simulation                                                */
+/* Horloge temps réel                                                  */
 /* ------------------------------------------------------------------ */
 
-function step() {
-  applyResult(tick(game), false);
-  syncCards();
+function loop() {
+  const now = Date.now();
+  applyResult(tick(game, now), false);
+  syncCards(now);
   updateSlipOdds();
+  if (detailMatchId) renderDetail();
   tickCount += 1;
   if (tickCount % SAVE_EVERY === 0) persist();
-  timer = setTimeout(step, BASE_TICK_MS / speed);
+  setTimeout(loop, TICK_MS);
 }
 
 function applyResult(res, silent) {
@@ -89,7 +90,6 @@ function applyResult(res, silent) {
     persist();
   }
 
-  // Retire du ticket les matchs terminés
   const active = new Set(game.matches.filter((m) => m.status !== 'finished').map((m) => m.id));
   const before = slip.legs.length;
   slip.legs = slip.legs.filter((l) => active.has(l.matchId));
@@ -97,15 +97,6 @@ function applyResult(res, silent) {
     renderSlip();
     syncSelectedMarks();
   }
-}
-
-function setSpeed(value) {
-  speed = value;
-  document.querySelectorAll('[data-speed]').forEach((b) => {
-    b.classList.toggle('active', Number(b.dataset.speed) === value);
-  });
-  clearTimeout(timer);
-  timer = setTimeout(step, BASE_TICK_MS / speed);
 }
 
 /* ------------------------------------------------------------------ */
@@ -127,17 +118,16 @@ function addFeed(ev) {
 function renderLeagueNav() {
   const nav = $('#leagues');
   nav.replaceChildren();
-  const options = [{ id: 'ALL', name: 'Tous les championnats' }, ...LEAGUES.map((l) => ({ id: l.id, name: l.name }))];
+  const options = [{ id: 'ALL', name: 'Tous' }, ...LEAGUES.map((l) => ({ id: l.id, name: l.name }))];
   for (const opt of options) {
     const b = el('button', opt.id === filter ? 'chip active' : 'chip', opt.name);
     b.type = 'button';
-    b.dataset.league = opt.id;
     b.addEventListener('click', () => {
       filter = opt.id;
       for (const r of cards.values()) r.el.remove();
       cards.clear();
       renderLeagueNav();
-      syncCards();
+      syncCards(Date.now());
     });
     nav.append(b);
   }
@@ -155,17 +145,20 @@ function createCard(m) {
   const body = el('div', 'm-body');
   const home = el('div', 'team home');
   const homeCrest = el('span', 'crest');
-  homeCrest.innerHTML = crestSvg(m.home);
+  homeCrest.innerHTML = crestSvg(m.home, 46);
   home.append(homeCrest, el('span', 'tname', m.home.name));
 
-  const score = el('div', 'score');
+  const score = el('button', 'score');
+  score.type = 'button';
+  score.title = 'Voir la fiche du match';
   const sh = el('span', 'sh', '0');
   const sa = el('span', 'sa', '0');
   score.append(sh, el('span', 'sep', '–'), sa);
+  score.addEventListener('click', () => openDetail(m.id));
 
   const away = el('div', 'team away');
   const awayCrest = el('span', 'crest');
-  awayCrest.innerHTML = crestSvg(m.away);
+  awayCrest.innerHTML = crestSvg(m.away, 46);
   away.append(el('span', 'tname', m.away.name), awayCrest);
   body.append(home, score, away);
 
@@ -190,14 +183,20 @@ function createCard(m) {
     markets.append(line);
   }
 
-  const last = el('div', 'last-event');
-  root.append(head, body, markets, last);
-  return { el: root, status, sh, sa, last, odds };
+  const foot = el('div', 'm-foot');
+  const last = el('span', 'last-event');
+  const details = el('button', 'details-btn', 'Fiche ›');
+  details.type = 'button';
+  details.addEventListener('click', () => openDetail(m.id));
+  foot.append(last, details);
+
+  root.append(head, body, markets, foot);
+  return { el: root, status, sh, sa, last, odds, section: null };
 }
 
 function flash(node, dir) {
   node.classList.remove('up', 'down');
-  void node.offsetWidth; // redémarre l'animation
+  void node.offsetWidth;
   node.classList.add(dir);
 }
 
@@ -209,18 +208,21 @@ function bumpScore(node, value) {
   setTimeout(() => node.classList.remove('bump'), 1200);
 }
 
-function updateCard(r, m) {
-  if (m.status === 'live') {
-    r.status.textContent = `${m.minute}'`;
-    r.status.className = 'status live';
-  } else {
-    r.status.textContent = `Coup d'envoi dans ${m.countdown}s`;
-    r.status.className = 'status upcoming';
-  }
+function statusFor(m, now) {
+  if (m.status === 'live') return { text: `${m.minute}'`, cls: 'status live' };
+  if (m.status === 'half') return { text: 'MI-TEMPS', cls: 'status half' };
+  const mins = Math.max(1, Math.ceil((m.kickoffAt - now) / MINUTE_MS));
+  return { text: `${clock.format(new Date(m.kickoffAt))} · dans ${mins} min`, cls: 'status upcoming' };
+}
+
+function updateCard(r, m, now) {
+  const st = statusFor(m, now);
+  r.status.textContent = st.text;
+  r.status.className = st.cls;
   if (r.sh.textContent !== String(m.score.home)) bumpScore(r.sh, m.score.home);
   if (r.sa.textContent !== String(m.score.away)) bumpScore(r.sa, m.score.away);
   const lastEvent = m.events.filter((e) => e.type !== 'shot').at(-1);
-  r.last.textContent = lastEvent ? lastEvent.text : '';
+  r.last.textContent = lastEvent ? lastEvent.text : (m.status === 'scheduled' ? 'Avant-match' : '');
 
   for (const key of Object.keys(r.odds)) {
     const o = r.odds[key];
@@ -229,17 +231,18 @@ function updateCard(r, m) {
     if (o.shown !== undefined && v !== o.shown) flash(o.btn, v > o.shown ? 'up' : 'down');
     o.shown = v;
     o.ov.textContent = v.toFixed(2);
-    o.btn.classList.toggle('selected', slip.legs.some((l) => l.matchId === m.id && l.selection === key));
+    const picked = slip.legs.some((l) => l.matchId === m.id && l.selection === key);
+    o.btn.classList.toggle('selected', picked);
+    o.btn.setAttribute('aria-pressed', String(picked));
   }
 }
 
-function syncCards() {
-  const order = (m) => (m.status === 'live' ? 0 : 1);
-  const list = game.matches
-    .filter((m) => m.status !== 'finished' && (filter === 'ALL' || m.leagueId === filter))
-    .sort((a, b) => order(a) - order(b) || (a.countdown ?? 0) - (b.countdown ?? 0) || idNum(a) - idNum(b));
+function syncCards(now) {
+  const visible = game.matches.filter((m) => m.status !== 'finished' && (filter === 'ALL' || m.leagueId === filter));
+  const live = visible.filter(isLive).sort((a, b) => idNum(a) - idNum(b));
+  const upcoming = visible.filter((m) => !isLive(m)).sort((a, b) => a.kickoffAt - b.kickoffAt || idNum(a) - idNum(b));
 
-  const wanted = new Set(list.map((m) => m.id));
+  const wanted = new Set(visible.map((m) => m.id));
   for (const [id, r] of cards) {
     if (!wanted.has(id)) {
       r.el.remove();
@@ -247,26 +250,105 @@ function syncCards() {
     }
   }
 
-  const grid = $('#matchGrid');
+  placeInGrid(live, $('#liveGrid'), now);
+  placeInGrid(upcoming, $('#upcomingGrid'), now);
+  $('#secLive').hidden = live.length === 0;
+  $('#secUpcoming').hidden = upcoming.length === 0;
+  $('#liveCount').textContent = String(live.length);
+  $('#emptyMatches').hidden = visible.length > 0;
+}
+
+function placeInGrid(list, grid, now) {
   list.forEach((m, i) => {
     let r = cards.get(m.id);
     if (!r) {
       r = createCard(m);
       cards.set(m.id, r);
     }
-    updateCard(r, m);
+    updateCard(r, m, now);
     if (grid.children[i] !== r.el) grid.insertBefore(r.el, grid.children[i] || null);
   });
-  $('#emptyMatches').hidden = list.length > 0;
 }
 
 function syncSelectedMarks() {
   for (const [id, r] of cards) {
     for (const key of Object.keys(r.odds)) {
-      r.odds[key].btn.classList.toggle('selected', slip.legs.some((l) => l.matchId === id && l.selection === key));
-      r.odds[key].btn.setAttribute('aria-pressed', String(slip.legs.some((l) => l.matchId === id && l.selection === key)));
+      const picked = slip.legs.some((l) => l.matchId === id && l.selection === key);
+      r.odds[key].btn.classList.toggle('selected', picked);
+      r.odds[key].btn.setAttribute('aria-pressed', String(picked));
     }
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Fiche de match                                                      */
+/* ------------------------------------------------------------------ */
+
+function openDetail(matchId) {
+  detailMatchId = matchId;
+  renderDetail();
+  $('#detail').showModal();
+}
+
+function renderDetail() {
+  const m = findMatch(detailMatchId);
+  const dialog = $('#detail');
+  if (!m) {
+    detailMatchId = null;
+    if (dialog.open) dialog.close();
+    return;
+  }
+  const body = $('#detailBody');
+  body.replaceChildren();
+
+  const st = statusFor(m, Date.now());
+  body.append(el('div', 'd-league', m.leagueName));
+
+  const head = el('div', 'd-head');
+  const h = el('div', 'd-team');
+  const hc = el('span', 'crest');
+  hc.innerHTML = crestSvg(m.home, 64);
+  h.append(hc, el('span', 'd-name', m.home.name));
+  const a = el('div', 'd-team');
+  const ac = el('span', 'crest');
+  ac.innerHTML = crestSvg(m.away, 64);
+  a.append(el('span', 'd-name', m.away.name), ac);
+  const sc = el('div', 'd-score');
+  sc.append(el('span', '', String(m.score.home)), el('span', 'sep', '–'), el('span', '', String(m.score.away)));
+  head.append(h, sc, a);
+  body.append(head, el('div', `${st.cls} d-status`, st.text));
+
+  if (m.status !== 'finished') {
+    const odds = el('div', 'd-odds');
+    for (const row of MARKET_ROWS) {
+      const line = el('div', 'd-row');
+      line.append(el('span', 'ml', row.name));
+      const btns = el('div', 'btns');
+      for (const key of row.keys) {
+        const b = el('button', 'odd' + (slip.legs.some((l) => l.matchId === m.id && l.selection === key) ? ' selected' : ''));
+        b.type = 'button';
+        b.append(el('span', 'ol', SELECTIONS[key].short), el('span', 'ov', m.odds[key].toFixed(2)));
+        b.addEventListener('click', () => toggleSelection(m.id, key));
+        btns.append(b);
+      }
+      line.append(btns);
+      odds.append(line);
+    }
+    body.append(odds);
+  }
+
+  body.append(el('h3', 'd-sub', 'Chronologie'));
+  const list = el('ol', 'd-timeline');
+  const events = m.events.filter((e) => e.type !== 'shot').slice().reverse();
+  if (!events.length) list.append(el('li', 'muted', 'Pas encore d’événement.'));
+  for (const ev of events) {
+    const li = el('li', `ev ev-${ev.type}`);
+    li.append(el('span', 'ev-min', `${ev.minute}'`), el('span', 'ev-text', ev.text));
+    list.append(li);
+  }
+  body.append(list);
+
+  if (!dialog.open) dialog.showModal();
 }
 
 /* ------------------------------------------------------------------ */
@@ -299,6 +381,7 @@ function toggleSelection(matchId, selection) {
   }
   renderSlip();
   syncSelectedMarks();
+  if (detailMatchId) renderDetail();
 }
 
 function removeLeg(matchId, selection) {
@@ -313,7 +396,14 @@ function setMode(mode) {
   if (mode === 'combo') {
     // un seul choix par match : on garde le dernier pour chaque match
     const seen = new Set();
-    slip.legs = slip.legs.reverse().filter((l) => (seen.has(l.matchId) ? false : (seen.add(l.matchId), true))).reverse();
+    slip.legs = slip.legs
+      .reverse()
+      .filter((l) => {
+        if (seen.has(l.matchId)) return false;
+        seen.add(l.matchId);
+        return true;
+      })
+      .reverse();
     if (slip.legs.length > MAX_LEGS) slip.legs = slip.legs.slice(-MAX_LEGS);
   }
   $('#modeSingle').classList.toggle('active', mode === 'single');
@@ -600,7 +690,6 @@ function toast(type, message) {
 
 function bindStatic() {
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
-  document.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('click', () => setSpeed(Number(b.dataset.speed))));
   $('#modeSingle').addEventListener('click', () => setMode('single'));
   $('#modeCombo').addEventListener('click', () => setMode('combo'));
   $('#comboStake').addEventListener('input', (e) => {
@@ -611,6 +700,8 @@ function bindStatic() {
     b.addEventListener('click', () => applyQuickStake(Number(b.dataset.stake)));
   });
   $('#placeBtn').addEventListener('click', placeAll);
+  $('#detailClose').addEventListener('click', () => $('#detail').close());
+  $('#detail').addEventListener('close', () => { detailMatchId = null; });
   $('#resetBtn').addEventListener('click', () => {
     if (!confirm('Réinitialiser le solde (1 000 coins) et tous les paris ?')) return;
     clearGame(localStorage);
@@ -623,29 +714,30 @@ function bindStatic() {
 /* ------------------------------------------------------------------ */
 
 function boot() {
+  const now = Date.now();
   const saved = loadGame(localStorage);
   if (saved) {
     game = { matches: saved.matches, seq: saved.seq };
     wallet = saved.wallet;
-    // Rattrape le temps écoulé pendant l'absence (plafonné)
-    const missed = Math.min(MAX_CATCH_UP, Math.floor((Date.now() - saved.savedAt) / BASE_TICK_MS));
-    for (let i = 0; i < missed; i++) applyResult(tick(game), true);
-    refundMissing(wallet, game.matches);
+    // Rattrape silencieusement le temps écoulé pendant l'absence (paris réglés au passage)
+    applyResult(tick(game, now), true);
+    refundMissing(wallet, game.matches, now);
   } else {
     game = createGame();
     wallet = createWallet();
-    seedMatchday(game, Math.random);
+    seedMatchday(game, now, Math.random);
+    applyResult(tick(game, now), true);
   }
 
   bindStatic();
   renderLeagueNav();
-  syncCards();
+  syncCards(now);
   renderSlip();
   renderBets();
   renderResults();
   updateBalance();
-  setSpeed(speed);
   persist();
+  setTimeout(loop, TICK_MS);
 }
 
 boot();
