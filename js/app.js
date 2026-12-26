@@ -201,6 +201,14 @@ function flash(node, dir) {
   node.classList.add(dir);
 }
 
+function bumpScore(node, value) {
+  node.textContent = String(value);
+  node.classList.remove('bump');
+  void node.offsetWidth;
+  node.classList.add('bump');
+  setTimeout(() => node.classList.remove('bump'), 1200);
+}
+
 function updateCard(r, m) {
   if (m.status === 'live') {
     r.status.textContent = `${m.minute}'`;
@@ -209,8 +217,8 @@ function updateCard(r, m) {
     r.status.textContent = `Coup d'envoi dans ${m.countdown}s`;
     r.status.className = 'status upcoming';
   }
-  r.sh.textContent = m.score.home;
-  r.sa.textContent = m.score.away;
+  if (r.sh.textContent !== String(m.score.home)) bumpScore(r.sh, m.score.home);
+  if (r.sa.textContent !== String(m.score.away)) bumpScore(r.sa, m.score.away);
   const lastEvent = m.events.filter((e) => e.type !== 'shot').at(-1);
   r.last.textContent = lastEvent ? lastEvent.text : '';
 
