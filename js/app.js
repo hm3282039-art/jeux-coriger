@@ -19,7 +19,7 @@ function crestEl(team, size) {
   img.className = 'crest-img';
   img.decoding = 'async';
   img.onerror = () => { wrap.innerHTML = crestSvg(team, size); };
-  img.src = `logos/${team.id}.png`;
+  img.src = `logos/${team.id}.png?v=2`; // version : évite les anciens logos gardés en cache
   wrap.append(img);
   return wrap;
 }
@@ -323,9 +323,13 @@ function placeInList(list, container, now) {
 function syncCards(now) {
   const visible = game.matches.filter((m) => m.status !== 'finished' && (filter === 'ALL' || m.leagueId === filter));
   const live = visible.filter(isLive).sort((a, b) => idNum(a) - idNum(b));
-  const upcoming = visible.filter((m) => !isLive(m));
+  // Accueil : les 6 matchs en direct les plus avancés, sans les matchs à venir.
+  // Paris sportifs : tous les matchs (en direct et à venir).
+  const home = document.body.dataset.view === 'home';
+  const liveShown = home ? live.slice(0, 6) : live;
+  const upcoming = home ? [] : visible.filter((m) => !isLive(m));
 
-  const wanted = new Set(visible.map((m) => m.id));
+  const wanted = new Set([...liveShown, ...upcoming].map((m) => m.id));
   for (const [id, r] of cards) {
     if (!wanted.has(id)) {
       r.el.remove();
@@ -333,7 +337,7 @@ function syncCards(now) {
     }
   }
 
-  placeInList(live, $('#liveList'), now);
+  placeInList(liveShown, $('#liveList'), now);
 
   const withUpcoming = new Set();
   for (const league of LEAGUES) {
@@ -349,7 +353,7 @@ function syncCards(now) {
   }
   for (const id of [...groupElems.keys()]) if (!withUpcoming.has(id)) removeGroup(id);
 
-  $('#secLive').hidden = live.length === 0;
+  $('#secLive').hidden = liveShown.length === 0;
   $('#secUpcoming').hidden = upcoming.length === 0;
   $('#liveCount').textContent = String(live.length);
   $('#heroLive').textContent = String(live.length);
@@ -754,7 +758,7 @@ function setTab(name) {
   });
   $('#view-matches').hidden = name !== 'matches' && name !== 'home';
   $('#view-bets').hidden = name !== 'bets';
-  $('#view-results').hidden = name !== 'results';
+  syncCards(Date.now());
 }
 
 /* ------------------------------------------------------------------ */

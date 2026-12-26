@@ -463,6 +463,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 .stat.pos .stat-v { color: var(--green); }
 .stat.neg .stat-v { color: var(--red); }
 
+.sub-title { margin: 22px 0 10px; font-size: 12px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .bets-list, .results-list { display: grid; gap: 12px; }
 .results-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .bet {

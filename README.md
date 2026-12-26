@@ -70,5 +70,5 @@ tests/                tests unitaires (node:test)
 
 - **Données** : noms de clubs, couleurs, notes et effectifs sont approximatifs et peuvent être dépassés. Ils se mettent à jour dans `js/data/leagues.js`.
 - **Logos** : les écussons sont générés (couleurs + initiales). Les logos officiels sont protégés et ne sont pas inclus.
-- **Résultats** : ils sont simulés, ils ne reflètent pas de vrais matchs.
+- **Derniers résultats** (dans « Mes paris ») : ils sont simulés, ils ne reflètent pas de vrais matchs.
 - Ce projet est un jeu de simulation et ne propose aucun pari réel.

@@ -564,7 +564,7 @@
     img.onerror = () => {
       wrap.innerHTML = crestSvg(team, size);
     };
-    img.src = `logos/${team.id}.png`;
+    img.src = `logos/${team.id}.png?v=2`;
     wrap.append(img);
     return wrap;
   }
@@ -802,15 +802,17 @@
   function syncCards(now) {
     const visible = game.matches.filter((m) => m.status !== "finished" && (filter === "ALL" || m.leagueId === filter));
     const live = visible.filter(isLive).sort((a, b) => idNum(a) - idNum(b));
-    const upcoming = visible.filter((m) => !isLive(m));
-    const wanted = new Set(visible.map((m) => m.id));
+    const home = document.body.dataset.view === "home";
+    const liveShown = home ? live.slice(0, 6) : live;
+    const upcoming = home ? [] : visible.filter((m) => !isLive(m));
+    const wanted = new Set([...liveShown, ...upcoming].map((m) => m.id));
     for (const [id, r] of cards) {
       if (!wanted.has(id)) {
         r.el.remove();
         cards.delete(id);
       }
     }
-    placeInList(live, $("#liveList"), now);
+    placeInList(liveShown, $("#liveList"), now);
     const withUpcoming = /* @__PURE__ */ new Set();
     for (const league of LEAGUES) {
       const list = upcoming.filter((m) => m.leagueId === league.id).sort((a, b) => a.kickoffAt - b.kickoffAt || idNum(a) - idNum(b));
@@ -822,7 +824,7 @@
       placeInList(list, ensureGroup(league).list, now);
     }
     for (const id of [...groupElems.keys()]) if (!withUpcoming.has(id)) removeGroup(id);
-    $("#secLive").hidden = live.length === 0;
+    $("#secLive").hidden = liveShown.length === 0;
     $("#secUpcoming").hidden = upcoming.length === 0;
     $("#liveCount").textContent = String(live.length);
     $("#heroLive").textContent = String(live.length);
@@ -1173,7 +1175,7 @@
     });
     $("#view-matches").hidden = name !== "matches" && name !== "home";
     $("#view-bets").hidden = name !== "bets";
-    $("#view-results").hidden = name !== "results";
+    syncCards(Date.now());
   }
   function updateBalance() {
     const node = $("#balance");
