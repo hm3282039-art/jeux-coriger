@@ -1,0 +1,58 @@
+# BetLive · paris sportifs fictifs en direct
+
+Simulateur de paris sportifs **fictif** : monnaie virtuelle uniquement (1 000 coins au départ), aucun pari ni gain réel.
+Les matchs se jouent en direct, les cotes bougent selon le score et le temps restant.
+
+## Fonctionnalités
+
+- **Matchs en direct** des 5 premières divisions : Premier League, LaLiga, Serie A, Bundesliga, Ligue 1.
+- **Cotes en temps réel** : recalculées chaque minute (modèle de Poisson sur les buts restants), flèches et animations à chaque variation.
+- **Marchés** : résultat final (1 / X / 2), plus ou moins 2,5 buts, les deux équipes marquent.
+- **Paris simples** et **paris combinés** (2 à 8 matchs, un seul choix par match, cote multipliée).
+- **Règlement automatique** en fin de match ; un combiné est perdu dès qu'une jambe perd.
+- **Fil en direct** des événements (buts, cartons, mi-temps, fins de match).
+- **Statistiques** : paris en cours, gagnés / perdus, taux de réussite, bénéfice net.
+- **Sauvegarde locale** (localStorage) : le solde, les paris et les matchs reprennent au retour sur la page.
+- Vitesse de simulation ×0,5 / ×1 / ×2 / ×4.
+
+## Lancer le jeu
+
+Le projet utilise des modules JavaScript : il faut le servir via HTTP (un simple ouverture du fichier ne suffit pas).
+
+```bash
+npm start            # http://localhost:8080
+```
+
+Ou sans npm : `python3 -m http.server 8080`.
+
+## Tests
+
+Aucune dépendance à installer (Node.js 18+ suffit) :
+
+```bash
+npm test
+```
+
+Les tests couvrent les cotes, le règlement des paris, les combinés, les refus de pari et la cohérence de la simulation.
+
+## Structure
+
+```
+index.html            page principale
+css/style.css         thème et mise en page
+js/app.js             interface : rendu, ticket, onglets, boucle de jeu
+js/data/leagues.js    clubs, couleurs, notes et joueurs (données modifiables)
+js/core/engine.js     simulation des matchs, événements, cycle des journées
+js/core/markets.js    modèle de cotes, marchés et règlement des sélections
+js/core/betting.js    portefeuille, validation des paris, règlement, statistiques
+js/core/crest.js      écussons générés (couleurs et initiales)
+js/core/store.js      sauvegarde localStorage
+tests/                tests unitaires (node:test)
+```
+
+## Limites et notes
+
+- **Données** : noms de clubs, couleurs, notes et effectifs sont approximatifs et peuvent être dépassés. Ils se mettent à jour dans `js/data/leagues.js`.
+- **Logos** : les écussons sont générés (couleurs + initiales). Les logos officiels sont protégés et ne sont pas inclus.
+- **Résultats** : ils sont simulés, ils ne reflètent pas de vrais matchs.
+- Ce projet est un jeu de simulation et ne propose aucun pari réel.

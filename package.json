@@ -1,0 +1,11 @@
+{
+  "name": "betlive",
+  "version": "1.0.0",
+  "description": "BetLive : simulateur fictif de paris sportifs en direct (monnaie virtuelle).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080 --bind 0.0.0.0",
+    "test": "node --test tests/markets.test.js tests/engine.test.js tests/betting.test.js"
+  }
+}
