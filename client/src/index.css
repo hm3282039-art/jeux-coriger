@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #0b0d10;
+  color: #f4f4f5;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+
+.odds-btn {
+  @apply bg-[#1c212b] hover:bg-[#e11d48] hover:text-white border border-[#2a3140] rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-150 flex flex-col items-center justify-center min-w-[78px];
+}
+.odds-btn.active {
+  @apply bg-[#e11d48] text-white border-[#f43f5e] shadow-lg shadow-rose-900/40;
+}
+.card {
+  @apply bg-[#12151b] border border-[#252b36] rounded-xl;
+}
