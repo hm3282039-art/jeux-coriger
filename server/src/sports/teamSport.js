@@ -70,9 +70,13 @@ export function teamSportEngine(config) {
     const elapsed = elapsedMinutes(match);
     const fatigue = 1 - 0.12 * (elapsed / totalMatchMinutes);
 
-    // Scoring.
-    const homePoss = poissonSample((d.rates.homePer90 / 90) * (delta / 60) * fatigue * (baseTotal / 2.55));
-    const awayPoss = poissonSample((d.rates.awayPer90 / 90) * (delta / 60) * fatigue * (baseTotal / 2.55));
+    // Scoring events (divide by average points per score so basketball totals stay realistic).
+    const avgPtsPerScore = scoreMode === 'points' && increments.length > 1
+      ? increments[0] * (1 - threeChance) + increments[1] * threeChance
+      : increments[0];
+    const eventsPer90Scale = (baseTotal / avgPtsPerScore) / 2.55;
+    const homePoss = poissonSample((d.rates.homePer90 / 90) * (delta / 60) * fatigue * eventsPer90Scale);
+    const awayPoss = poissonSample((d.rates.awayPer90 / 90) * (delta / 60) * fatigue * eventsPer90Scale);
     for (let i = 0; i < homePoss; i++) score(match, state, ctx, 'home', events);
     for (let i = 0; i < awayPoss; i++) score(match, state, ctx, 'away', events);
 
@@ -166,7 +170,7 @@ export function teamSportEngine(config) {
     }
     for (const s of marketLines.spread || []) {
       specs.push({ type: 'handicap', name: `Handicap ${s > 0 ? '+' : ''}${s}`, config: { spread: s }, selections: [
-        { outcome_key: `spread_home_${-s}`, label: `${h} ${ -s }` }, { outcome_key: `spread_away_${s}`, label: `${a} +${s}` },
+        { outcome_key: `spread_home_${s}`, label: `${h} -${s}` }, { outcome_key: `spread_away_${s}`, label: `${a} +${s}` },
       ] });
     }
     return specs;
@@ -209,6 +213,30 @@ export function teamSportEngine(config) {
   return { sport, createState, tick, outcomeProbabilities, marketSpecs, evaluate, publicSummary };
 }
 
-function projectPoints(homePts, awayPts, homePer90, awayPer90, minutesRemaining, cap = 200) {
+function projectPoints(homePts, awayPts, homePer90, awayPer90, minutesRemaining, cap = 24) {
+  // Fast projection: cap keeps live ticks instant (<1ms) while remaining accurate for NHL & low-remaining NBA.
+  const hRem = Math.max(0, homePer90 * (minutesRemaining / 90));
+  const aRem = Math.max(0, awayPer90 * (minutesRemaining / 90));
+  if (hRem > 15 || aRem > 15) {
+    // Gaussian-style fast approximation for high-scoring basketball games.
+    const dist = {};
+    const step = 4;
+    let total = 0;
+    const hSd = Math.sqrt(hRem);
+    const aSd = Math.sqrt(aRem);
+    for (let dh = -3 * step; dh <= 3 * step; dh += step) {
+      for (let da = -3 * step; da <= 3 * step; da += step) {
+        const h = Math.max(0, Math.round(hRem + dh * (hSd / step)));
+        const a = Math.max(0, Math.round(aRem + da * (aSd / step)));
+        const z = (dh / step) ** 2 + (da / step) ** 2;
+        const p = Math.exp(-0.5 * z);
+        const key = `${homePts + h}-${awayPts + a}`;
+        dist[key] = (dist[key] || 0) + p;
+        total += p;
+      }
+    }
+    if (total > 0) for (const k of Object.keys(dist)) dist[k] /= total;
+    return dist;
+  }
   return projectDistribution(homePts, awayPts, homePer90, awayPer90, minutesRemaining, cap);
 }

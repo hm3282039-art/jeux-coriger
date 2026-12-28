@@ -2,13 +2,20 @@
 import { Router } from 'express';
 import db from '../db/index.js';
 import { requireAdmin } from '../auth/middleware.js';
-import { getMatchDetail, getLiveSummaries, getUpcoming, getMatchesBySport, getSports, getCompetitions, getLeaderboard } from '../match/service.js';
+import { getMatchDetail, getLiveSummaries, getUpcoming, getMatchesBySport, getSports, getCompetitions, getLeaderboard, searchTeams } from '../match/service.js';
+import { getDataProvidersStatus } from '../data/providers/index.js';
 import { logAudit } from '../admin/audit.js';
 
 const router = Router();
 let supervisor = null;
 export function bindSupervisor(s) { supervisor = s; }
 
+router.get('/data-status', (req, res) => res.json(getDataProvidersStatus()));
+router.get('/search', (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (q.length < 2) return res.json([]);
+  res.json(searchTeams(q));
+});
 router.get('/sports', (req, res) => res.json(getSports()));
 router.get('/competitions', (req, res) => {
   const sportId = req.query.sportId ? Number(req.query.sportId) : null;

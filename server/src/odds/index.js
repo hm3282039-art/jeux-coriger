@@ -14,5 +14,5 @@ export function probToOdds(prob, margin = MARGIN) {
 // Fair implied probability recovered from a decimal odd (strips the margin).
 export function oddsToProb(odds, margin = MARGIN) {
   if (!odds || odds <= 1) return 0;
-  return Math.min(0.99, (1 / odds) * (1 + margin));
+  return Math.min(0.99, 1 / (odds * (1 + margin)));
 }

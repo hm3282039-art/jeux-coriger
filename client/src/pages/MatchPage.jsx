@@ -6,6 +6,7 @@ import { socket } from '../socket.js';
 import { useSlip } from '../context/SlipContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import TeamLogo from '../components/TeamLogo.jsx';
+import OddsChart from '../components/OddsChart.jsx';
 
 export default function MatchPage() {
   const { id } = useParams();
@@ -40,7 +41,7 @@ export default function MatchPage() {
   if (loading) return <div className="text-sm text-zinc-500">Chargement du match…</div>;
   if (!detail) return <div className="card p-8 text-center text-zinc-500">Match introuvable.</div>;
 
-  const { match, home, away, markets, events, lineups, state } = detail;
+  const { match, home, away, markets, events, lineups, state, oddsHistory = [] } = detail;
   const isLive = match.status === 'live';
   const matchTitle = `${home.short_name} vs ${away.short_name}`;
 
@@ -96,6 +97,7 @@ export default function MatchPage() {
           { k: 'markets', label: `Marchés (${markets.length})` },
           { k: 'stats', label: 'Statistiques' },
           { k: 'events', label: `Fil du match (${events.length})`, icon: Activity },
+          { k: 'odds', label: `Historique cotes (${oddsHistory.length})` },
           { k: 'lineups', label: 'Compositions', icon: Users },
         ].map((t) => (
           <button
@@ -218,6 +220,40 @@ export default function MatchPage() {
                 </div>
               </div>
             ))
+          )}
+        </div>
+      )}
+
+      {tab === 'odds' && (
+        <div className="card p-4 overflow-x-auto">
+          {oddsHistory.length === 0 ? (
+            <div className="text-center text-sm text-zinc-500 py-6">Aucun changement de cote enregistré pour le moment.</div>
+          ) : (
+            <>
+              <OddsChart history={oddsHistory} />
+              <table className="w-full text-xs">
+              <thead className="text-zinc-400 border-b border-[#252b36]">
+                <tr>
+                  <th className="text-left py-2 pr-3">Heure</th>
+                  <th className="text-left py-2 pr-3">Marché</th>
+                  <th className="text-left py-2 pr-3">Sélection</th>
+                  <th className="text-right py-2 pr-3">Prob.</th>
+                  <th className="text-right py-2">Cote</th>
+                </tr>
+              </thead>
+              <tbody>
+                {oddsHistory.map((h) => (
+                  <tr key={h.id} className="border-b border-[#252b36]/50">
+                    <td className="py-1.5 pr-3 text-zinc-400 font-mono">{new Date(h.at).toLocaleTimeString('fr-FR')}</td>
+                    <td className="py-1.5 pr-3 text-zinc-300">{h.marketName}</td>
+                    <td className="py-1.5 pr-3 font-semibold">{h.label}</td>
+                    <td className="py-1.5 pr-3 text-right text-zinc-400">{(Number(h.probability) * 100).toFixed(1)}%</td>
+                    <td className="py-1.5 text-right font-black text-[#e11d48]">{Number(h.odds).toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            </>
           )}
         </div>
       )}

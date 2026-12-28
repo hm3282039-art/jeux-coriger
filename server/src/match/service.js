@@ -60,6 +60,16 @@ export function getMatchDetail(matchId) {
   const engine = getEngine(sport.key);
   const summary = engine ? engine.publicSummary(match, state) : null;
 
+  const oddsHistory = db.prepare(`
+    SELECT oh.id, oh.market_selection_id AS selectionId, ms.label, ms.outcome_key AS outcomeKey,
+           mk.name AS marketName, oh.odds, oh.probability, oh.reason, oh.at
+    FROM odds_history oh
+    JOIN market_selections ms ON ms.id = oh.market_selection_id
+    JOIN markets mk ON mk.id = ms.market_id
+    WHERE mk.match_id = ?
+    ORDER BY oh.id DESC LIMIT 60
+  `).all(matchId);
+
   return {
     match: {
       id: match.id, sport: sport.key, sportName: sport.name, competition: competition?.name,
@@ -69,30 +79,42 @@ export function getMatchDetail(matchId) {
       homeScore: match.home_score, awayScore: match.away_score,
       probabilities: JSON.parse(match.probabilities_json || '{}'),
     },
-    home, away, markets, lineups, events, state, summary,
+    home, away, markets, lineups, events, state, summary, oddsHistory,
   };
+}
+
+function getPrimaryMarket(matchId) {
+  const mk = db.prepare(
+    `SELECT * FROM markets WHERE match_id = ? AND type IN ('1x2','moneyline','match_winner') ORDER BY id LIMIT 1`
+  ).get(matchId);
+  if (!mk) return null;
+  const selections = db.prepare('SELECT id, label, outcome_key, odds, suspended FROM market_selections WHERE market_id = ? ORDER BY id').all(mk.id);
+  return { id: mk.id, type: mk.type, name: mk.name, status: mk.status, selections };
 }
 
 export function getLiveSummaries() {
   const rows = db.prepare(`SELECT m.*, s.key AS sport_key, s.name AS sport_name,
     h.name AS home_name, h.short_name AS home_short, h.logo AS home_logo, h.color AS home_color,
-    a.name AS away_name, a.short_name AS away_short, a.logo AS away_logo, a.color AS away_color
+    a.name AS away_name, a.short_name AS away_short, a.logo AS away_logo, a.color AS away_color,
+    c.name AS competition_name
     FROM matches m JOIN sports s ON s.id = m.sport_id
     JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id
+    LEFT JOIN competitions c ON c.id = m.competition_id
     WHERE m.status IN ('live','paused') ORDER BY m.id`).all();
   return rows.map((r) => ({
-    id: r.id, sport: r.sport_key, sportName: r.sport_name, status: r.status,
+    id: r.id, sport: r.sport_key, sportName: r.sport_name, competition: r.competition_name, status: r.status,
     period: r.current_period, clockSeconds: r.clock_seconds, periodLength: r.period_length,
     homeScore: r.home_score, awayScore: r.away_score,
     home: { id: r.home_team_id, name: r.home_name, short: r.home_short, logo: r.home_logo, color: r.home_color },
     away: { id: r.away_team_id, name: r.away_name, short: r.away_short, logo: r.away_logo, color: r.away_color },
+    primaryMarket: getPrimaryMarket(r.id),
   }));
 }
 
 export function getUpcoming(limit = 40) {
   const rows = db.prepare(`SELECT m.*, s.key AS sport_key, s.name AS sport_name,
-    h.name AS home_name, h.short_name AS home_short, h.logo AS home_logo,
-    a.name AS away_name, a.short_name AS away_short, a.logo AS away_logo,
+    h.name AS home_name, h.short_name AS home_short, h.logo AS home_logo, h.color AS home_color,
+    a.name AS away_name, a.short_name AS away_short, a.logo AS away_logo, a.color AS away_color,
     c.name AS competition_name
     FROM matches m JOIN sports s ON s.id = m.sport_id
     JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id
@@ -101,8 +123,9 @@ export function getUpcoming(limit = 40) {
   return rows.map((r) => ({
     id: r.id, sport: r.sport_key, sportName: r.sport_name, competition: r.competition_name,
     scheduledAt: r.scheduled_at, homeScore: r.home_score, awayScore: r.away_score,
-    home: { id: r.home_team_id, name: r.home_name, short: r.home_short, logo: r.home_logo },
-    away: { id: r.away_team_id, name: r.away_name, short: r.away_short, logo: r.away_logo },
+    home: { id: r.home_team_id, name: r.home_name, short: r.home_short, logo: r.home_logo, color: r.home_color },
+    away: { id: r.away_team_id, name: r.away_name, short: r.away_short, logo: r.away_logo, color: r.away_color },
+    primaryMarket: getPrimaryMarket(r.id),
   }));
 }
 

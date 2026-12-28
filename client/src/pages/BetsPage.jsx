@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Download } from 'lucide-react';
 import { api, formatEUR } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -17,10 +18,18 @@ const STATUS_LABEL = {
   cashed_out: 'Cashout',
   cancelled: 'Annulé',
 };
+const FILTERS = [
+  { key: 'all', label: 'Tous' },
+  { key: 'pending', label: 'En cours' },
+  { key: 'won', label: 'Gagnés' },
+  { key: 'lost', label: 'Perdus' },
+  { key: 'cashed_out', label: 'Cashout' },
+];
 
 export default function BetsPage() {
   const { user, setBalanceCents } = useAuth();
   const [bets, setBets] = useState([]);
+  const [filter, setFilter] = useState('all');
   const [previews, setPreviews] = useState({});
   const [loading, setLoading] = useState(true);
 
@@ -33,6 +42,11 @@ export default function BetsPage() {
 
   useEffect(() => { load(); }, [user]);
 
+  const filtered = useMemo(
+    () => (filter === 'all' ? bets : bets.filter((b) => b.status === filter)),
+    [bets, filter]
+  );
+
   const checkCashout = async (betId) => {
     const p = await api(`/bets/${betId}/cashout-preview`);
     setPreviews((prev) => ({ ...prev, [betId]: p }));
@@ -42,6 +56,28 @@ export default function BetsPage() {
     const res = await api(`/bets/${betId}/cashout`, { method: 'POST' });
     setBalanceCents(res.balanceCents);
     load();
+  };
+
+  const exportCSV = () => {
+    const rows = [
+      ['ID', 'Type', 'Statut', 'Mise (EUR)', 'Cote', 'Gain potentiel (EUR)', 'Date'].join(';'),
+      ...filtered.map((b) => [
+        b.id,
+        b.type,
+        b.status,
+        (b.stake_cents / 100).toFixed(2),
+        Number(b.total_odds).toFixed(2),
+        (b.potential_win_cents / 100).toFixed(2),
+        b.created_at,
+      ].join(';')),
+    ];
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'oddscore-paris.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   if (!user) {
@@ -55,14 +91,41 @@ export default function BetsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-black">Mes paris</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-black">Mes paris</h1>
+        {filtered.length > 0 && (
+          <button
+            onClick={exportCSV}
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-[#171b23] border border-[#252b36] hover:border-[#e11d48] text-zinc-200 font-semibold"
+          >
+            <Download className="w-3.5 h-3.5" />Exporter CSV
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {FILTERS.map((f) => (
+          <button
+            key={f.key}
+            onClick={() => setFilter(f.key)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              filter === f.key
+                ? 'bg-[#e11d48] text-white'
+                : 'bg-[#171b23] text-zinc-400 hover:bg-[#222834] hover:text-white border border-[#252b36]'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
       {loading ? (
         <div className="text-sm text-zinc-500">Chargement…</div>
-      ) : bets.length === 0 ? (
-        <div className="card p-8 text-center text-sm text-zinc-500">Vous n’avez pas encore placé de pari.</div>
+      ) : filtered.length === 0 ? (
+        <div className="card p-8 text-center text-sm text-zinc-500">Aucun pari pour ce filtre.</div>
       ) : (
         <div className="space-y-3">
-          {bets.map((b) => {
+          {filtered.map((b) => {
             const prev = previews[b.id];
             return (
               <div key={b.id} className="card p-4">

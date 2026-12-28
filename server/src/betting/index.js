@@ -21,8 +21,12 @@ export function placeBet(userId, payload) {
     const balance = getBalance(userId);
     if (stakeCents > balance) throw new Error('insufficient_funds');
 
+    // Check for duplicate match in a single combo bet.
+    const seenMatches = new Set();
     const rows = [];
     for (const s of selections) {
+      if (seenMatches.has(s.matchId)) throw new Error('duplicate_match_selection');
+      seenMatches.add(s.matchId);
       const m = db.prepare('SELECT * FROM matches WHERE id = ?').get(s.matchId);
       if (!m) throw new Error('invalid_match');
       const mk = db.prepare('SELECT * FROM markets WHERE id = ? AND match_id = ?').get(s.marketId, s.matchId);

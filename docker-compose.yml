@@ -1,0 +1,11 @@
+services:
+  oddscore:
+    build: .
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - FORCE_SIMULATION=1
+    volumes:
+      - ./server/data:/app/server/data
+    restart: unless-stopped

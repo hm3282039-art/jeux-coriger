@@ -63,10 +63,12 @@ function createMarkets(match, engine, ctx, state) {
       .run(match.id, match.sport_id, spec.type, spec.name, 'open', JSON.stringify(spec.config || {})).lastInsertRowid;
     for (const sel of spec.selections) {
       const p = probs[sel.outcome_key] || 0;
-      const odds = probToOdds(p);
+      const rawOdds = probToOdds(p);
+      const odds = rawOdds ?? 1.01;
+      const suspended = rawOdds == null ? 1 : 0;
       db.prepare(`INSERT INTO market_selections (market_id, label, outcome_key, odds, probability, suspended, updated_at)
-                  VALUES (?, ?, ?, ?, ?, 0, ?)`)
-        .run(mId, sel.label, sel.outcome_key, odds, p, new Date().toISOString());
+                  VALUES (?, ?, ?, ?, ?, ?, ?)`)
+        .run(mId, sel.label, sel.outcome_key, odds, p, suspended, new Date().toISOString());
     }
   }
 }

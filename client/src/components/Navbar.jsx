@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Flame, Home, Trophy, Ticket, Shield, User, LogOut, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatEUR } from '../api.js';
+import SearchBar from './SearchBar.jsx';
 
 export default function Navbar() {
   const { user, balanceCents, logout } = useAuth();
@@ -36,6 +37,7 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
+          <SearchBar />
           {user ? (
             <>
               <div className="hidden sm:flex items-center gap-2 bg-[#171b23] border border-[#252b36] rounded-lg px-3 py-1.5 text-sm">
