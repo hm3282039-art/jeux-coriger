@@ -57,7 +57,7 @@ export const football = {
       stats: { home: emptyStats(), away: emptyStats() },
       playerCards: {},                 // playerId -> yellow count
       subs: { home: [], away: [] },    // player ids subbed out
-      nextSubIndex: 0,
+      nextSubIndex: { home: 0, away: 0 },
       subMinutes: [58, 73, 85],
       firstScorer: null,
       derived: derive(ctx),
@@ -228,10 +228,15 @@ export const football = {
   },
 
   _maybeSubstitute(match, state, ctx, side, events) {
-    if (state.nextSubIndex >= state.subMinutes.length) return;
-    const minute = state.subMinutes[state.nextSubIndex];
+    // Backwards-compatible with older persisted matches where nextSubIndex was a number.
+    if (typeof state.nextSubIndex === 'number') {
+      state.nextSubIndex = { home: state.nextSubIndex, away: state.nextSubIndex };
+    }
+    const idx = state.nextSubIndex[side] || 0;
+    if (idx >= state.subMinutes.length) return;
+    const minute = state.subMinutes[idx];
     if (elapsedMinutes(match) < minute) return;
-    state.nextSubIndex += 1;
+    state.nextSubIndex[side] = idx + 1;
     const out = ctx[side].players[Math.floor(Math.random() * ctx[side].players.length)];
     const team = ctx[side].team;
     state.subs[side].push(out.id);

@@ -7,10 +7,12 @@ import { signToken } from '../auth/jwt.js';
 import { requireAuth } from '../auth/middleware.js';
 import { getBalance } from '../wallet/index.js';
 import { CONFIG } from '../config.js';
+import { rateLimit } from '../auth/rateLimit.js';
 
 const router = Router();
+const authLimiter = rateLimit({ windowMs: 60_000, max: 30 });
 
-router.post('/register', async (req, res) => {
+router.post('/register', authLimiter, async (req, res) => {
   try {
     const { username, password } = req.body || {};
     if (!username || !password) return res.status(400).json({ error: 'username_et_password_requis' });
@@ -29,7 +31,7 @@ router.post('/register', async (req, res) => {
   }
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   try {
     const { username, password } = req.body || {};
     const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);

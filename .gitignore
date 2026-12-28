@@ -4,3 +4,4 @@ client/node_modules/
 server/data/*.db-wal
 server/data/*.db-shm
 *.zip
+server/data/.jwt_secret
