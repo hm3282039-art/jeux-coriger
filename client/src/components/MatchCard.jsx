@@ -1,10 +1,25 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Star } from 'lucide-react';
 import { formatClock } from '../api.js';
 import { useSlip } from '../context/SlipContext.jsx';
 import TeamLogo from './TeamLogo.jsx';
 
+const FAV_KEY = 'oddscore_fav_matches';
+function getFavs() {
+  try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; }
+}
+
 export default function MatchCard({ m }) {
   const { items, toggle } = useSlip();
+  const [fav, setFav] = useState(() => getFavs().includes(m.id));
+  const toggleFav = (e) => {
+    e.preventDefault();
+    const cur = getFavs();
+    const next = cur.includes(m.id) ? cur.filter((id) => id !== m.id) : [...cur, m.id];
+    localStorage.setItem(FAV_KEY, JSON.stringify(next));
+    setFav(next.includes(m.id));
+  };
   const isLive = m.status === 'live';
   const isPaused = m.status === 'paused';
   const isFinished = m.status === 'finished';
@@ -18,21 +33,30 @@ export default function MatchCard({ m }) {
   return (
     <div className="card p-3.5 hover:border-[#e11d48]/60 transition flex flex-col gap-2.5">
       {/* Header */}
-      <Link to={`/match/${m.id}`} className="flex items-center justify-between text-[11px] gap-2">
-        <span className="text-zinc-400 truncate">{m.competition || m.sportName || m.sport}</span>
-        {isLive ? (
-          <span className="flex items-center gap-1 text-[#e11d48] font-bold shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#e11d48] animate-pulse" />
-            {formatClock(m.clockSeconds, m.period, m.sport)}
-          </span>
-        ) : isPaused ? (
-          <span className="text-amber-400 font-semibold shrink-0">Pause</span>
-        ) : isFinished ? (
-          <span className="text-zinc-500 font-semibold shrink-0">Terminé</span>
-        ) : (
-          <span className="text-zinc-400 shrink-0">{dateStr}</span>
-        )}
-      </Link>
+      <div className="flex items-center justify-between text-[11px] gap-2">
+        <Link to={`/match/${m.id}`} className="text-zinc-400 truncate flex-1">{m.competition || m.sportName || m.sport}</Link>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isLive ? (
+            <span className="flex items-center gap-1 text-[#e11d48] font-bold">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#e11d48] animate-pulse" />
+              {formatClock(m.clockSeconds, m.period, m.sport)}
+            </span>
+          ) : isPaused ? (
+            <span className="text-amber-400 font-semibold">Pause</span>
+          ) : isFinished ? (
+            <span className="text-zinc-500 font-semibold">Terminé</span>
+          ) : (
+            <span className="text-zinc-400">{dateStr}</span>
+          )}
+          <button
+            onClick={toggleFav}
+            title={fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+            className="text-zinc-500 hover:text-amber-400 transition"
+          >
+            <Star className={`w-3.5 h-3.5 ${fav ? 'fill-amber-400 text-amber-400' : ''}`} />
+          </button>
+        </div>
+      </div>
 
       {/* Teams & Score */}
       <Link to={`/match/${m.id}`} className="space-y-1.5 group">

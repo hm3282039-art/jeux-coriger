@@ -9,7 +9,18 @@ const router = Router();
 router.get('/me', requireAuth, (req, res) => {
   const user = db.prepare('SELECT id, username, role, created_at FROM users WHERE id = ?').get(req.user.id);
   const stats = computeStats(req.user.id);
-  res.json({ user, balanceCents: getBalance(req.user.id), stats });
+  const bySport = db.prepare(`
+    SELECT s.key AS sport, s.name AS sportName,
+           COUNT(DISTINCT b.id) AS total,
+           SUM(CASE WHEN b.status = 'won' THEN 1 ELSE 0 END) AS won
+    FROM bets b
+    JOIN bet_selections bs ON bs.bet_id = b.id
+    JOIN matches m ON m.id = bs.match_id
+    JOIN sports s ON s.id = m.sport_id
+    WHERE b.user_id = ?
+    GROUP BY s.key, s.name
+  `).all(req.user.id);
+  res.json({ user, balanceCents: getBalance(req.user.id), stats, bySport });
 });
 
 router.get('/transactions', requireAuth, (req, res) => {

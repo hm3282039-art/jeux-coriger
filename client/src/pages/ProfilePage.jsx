@@ -50,6 +50,23 @@ export default function ProfilePage() {
         </div>
       )}
 
+      {data?.bySport?.length > 0 && (
+        <div className="card p-4">
+          <h2 className="font-bold mb-3">Performance par sport</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            {data.bySport.map((s) => (
+              <div key={s.sport} className="bg-[#171b23] border border-[#252b36] rounded-lg p-3">
+                <div className="text-xs text-zinc-400">{s.sportName}</div>
+                <div className="text-lg font-black mt-0.5">{s.won} / {s.total}</div>
+                <div className="text-[11px] text-zinc-500">
+                  {s.total ? `${Math.round((s.won / s.total) * 100)}% réussite` : '—'}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="card p-4">
         <h2 className="font-bold mb-3">Dernières transactions</h2>
         <div className="space-y-1.5 max-h-[400px] overflow-y-auto">
