@@ -138,4 +138,32 @@ router.post('/match/:id/settle', requireAdmin, (req, res) => {
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
+// ---- Maintenance: SQLite backup (#87) & odds history pruning (#90) ----------
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const __adminDir = path.dirname(fileURLToPath(import.meta.url));
+
+router.post('/backup', requireAdmin, (req, res) => {
+  try {
+    const dir = path.resolve(__adminDir, '../../data/backups');
+    fs.mkdirSync(dir, { recursive: true });
+    const name = `oddscore-${new Date().toISOString().replace(/[:.]/g, '-')}.db`;
+    const dest = path.join(dir, name);
+    db.backup(dest)
+      .then(() => {
+        logAudit(req.user.id, 'db_backup', null, null, { file: name });
+        res.json({ ok: true, file: name });
+      })
+      .catch((e) => res.status(500).json({ error: e.message }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.post('/prune-odds-history', requireAdmin, (req, res) => {
+  const keep = Math.max(100, Number(req.body?.keep) || 5000);
+  const info = db.prepare(`DELETE FROM odds_history WHERE id NOT IN (SELECT id FROM odds_history ORDER BY id DESC LIMIT ?)`).run(keep);
+  logAudit(req.user.id, 'prune_odds_history', null, null, { deleted: info.changes });
+  res.json({ ok: true, deleted: info.changes });
+});
+
 export default router;

@@ -1,6 +1,7 @@
 // Auth API — registration, login, profile. Passwords hashed server-side; the
 // client never asserts identity beyond a signed JWT it cannot forge.
 import { Router } from 'express';
+import { z } from 'zod';
 import db from '../db/index.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { signToken } from '../auth/jwt.js';
@@ -11,13 +12,16 @@ import { rateLimit } from '../auth/rateLimit.js';
 
 const router = Router();
 const authLimiter = rateLimit({ windowMs: 60_000, max: 30 });
+const credSchema = z.object({
+  username: z.string().trim().min(3).max(40),
+  password: z.string().min(4).max(128),
+});
 
 router.post('/register', authLimiter, async (req, res) => {
   try {
-    const { username, password } = req.body || {};
-    if (!username || !password) return res.status(400).json({ error: 'username_et_password_requis' });
-    if (username.length < 3) return res.status(400).json({ error: 'pseudo_trop_court' });
-    if (password.length < 4) return res.status(400).json({ error: 'mot_de_passe_trop_court' });
+    const parsed = credSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ error: 'identifiants_invalides' });
+    const { username, password } = parsed.data;
     const exists = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
     if (exists) return res.status(409).json({ error: 'pseudo_indisponible' });
     const hash = await hashPassword(password);
@@ -33,7 +37,9 @@ router.post('/register', authLimiter, async (req, res) => {
 
 router.post('/login', authLimiter, async (req, res) => {
   try {
-    const { username, password } = req.body || {};
+    const parsed = credSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ error: 'identifiants_invalides' });
+    const { username, password } = parsed.data;
     const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
     if (!user || !(await verifyPassword(password, user.password_hash))) {
       return res.status(401).json({ error: 'identifiants_invalides' });
@@ -44,6 +50,20 @@ router.post('/login', authLimiter, async (req, res) => {
   } catch (e) {
     res.status(500).json({ error: 'erreur_interne' });
   }
+});
+
+router.post('/change-password', requireAuth, async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (!currentPassword || !newPassword || String(newPassword).length < 4) {
+    return res.status(400).json({ error: 'mot_de_passe_invalide' });
+  }
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  if (!user || !(await verifyPassword(currentPassword, user.password_hash))) {
+    return res.status(401).json({ error: 'mot_de_passe_incorrect' });
+  }
+  const hash = await hashPassword(String(newPassword));
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, req.user.id);
+  res.json({ ok: true });
 });
 
 router.get('/me', requireAuth, (req, res) => {
