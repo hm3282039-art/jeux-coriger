@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { requireAdmin } from '../auth/middleware.js';
 import db from '../db/index.js';
 import { generateCalendar } from '../data/calendar.js';
+import { backfillPrematchMarkets } from '../match/setup.js';
 import { logAudit, getAuditLog } from '../admin/audit.js';
 import { adjust } from '../wallet/index.js';
 import { oddsToProb } from '../odds/index.js';
@@ -62,8 +63,9 @@ router.post('/simulation/force-run', requireAdmin, (req, res) => {
 // ---- Calendar ---------------------------------------------------------------
 router.post('/generate-calendar', requireAdmin, (req, res) => {
   const n = generateCalendar({ perLeague: Number(req.body.perLeague) || 8, perKnockout: Number(req.body.perKnockout) || 8 });
+  const markets = backfillPrematchMarkets();
   logAudit(req.user.id, 'calendar_generate', null, null, { scheduled: n });
-  res.json({ ok: true, scheduled: n });
+  res.json({ ok: true, scheduled: n, marketsCreated: markets });
 });
 
 // ---- Competitions / Teams / Players -----------------------------------------

@@ -12,8 +12,24 @@ export function getSportByKey(key) {
 }
 
 export function getCompetitions(sportId = null) {
-  if (sportId) return db.prepare('SELECT * FROM competitions WHERE sport_id = ? ORDER BY name').all(sportId);
-  return db.prepare('SELECT * FROM competitions ORDER BY sport_id, name').all();
+  const rows = sportId
+    ? db.prepare('SELECT * FROM competitions WHERE sport_id = ? ORDER BY name').all(sportId)
+    : db.prepare('SELECT * FROM competitions ORDER BY sport_id, name').all();
+  const sportKeys = Object.fromEntries(db.prepare('SELECT id, key, name FROM sports').all().map((s) => [s.id, s]));
+  const countStmt = db.prepare(`SELECT
+      SUM(CASE WHEN status IN ('live','paused') THEN 1 ELSE 0 END) AS live,
+      SUM(CASE WHEN status = 'scheduled' THEN 1 ELSE 0 END) AS upcoming
+    FROM matches WHERE competition_id = ?`);
+  return rows.map((c) => {
+    const cnt = countStmt.get(c.id) || { live: 0, upcoming: 0 };
+    return {
+      ...c,
+      sport: sportKeys[c.sport_id]?.key || null,
+      sportName: sportKeys[c.sport_id]?.name || null,
+      liveCount: cnt.live || 0,
+      upcomingCount: cnt.upcoming || 0,
+    };
+  });
 }
 
 export function getTeam(id) {
@@ -70,6 +86,16 @@ export function getMatchDetail(matchId) {
     ORDER BY oh.id DESC LIMIT 60
   `).all(matchId);
 
+  // Real activity counter: selections that received at least one bet in the last 5 minutes.
+  const recentRows = db.prepare(`
+    SELECT bs.selection_id AS selectionId, COUNT(*) AS c
+    FROM bet_selections bs JOIN bets b ON b.id = bs.bet_id
+    WHERE bs.match_id = ? AND b.created_at >= datetime('now', '-5 minutes')
+    GROUP BY bs.selection_id
+  `).all(matchId);
+  const recentBets = {};
+  for (const r of recentRows) recentBets[r.selectionId] = r.c;
+
   return {
     match: {
       id: match.id, sport: sport.key, sportName: sport.name, competition: competition?.name,
@@ -79,7 +105,7 @@ export function getMatchDetail(matchId) {
       homeScore: match.home_score, awayScore: match.away_score,
       probabilities: JSON.parse(match.probabilities_json || '{}'),
     },
-    home, away, markets, lineups, events, state, summary, oddsHistory,
+    home, away, markets, lineups, events, state, summary, oddsHistory, recentBets,
   };
 }
 
@@ -92,55 +118,76 @@ function getPrimaryMarket(matchId) {
   return { id: mk.id, type: mk.type, name: mk.name, status: mk.status, selections };
 }
 
-export function getLiveSummaries() {
-  const rows = db.prepare(`SELECT m.*, s.key AS sport_key, s.name AS sport_name,
-    h.name AS home_name, h.short_name AS home_short, h.logo AS home_logo, h.color AS home_color,
-    a.name AS away_name, a.short_name AS away_short, a.logo AS away_logo, a.color AS away_color,
-    c.name AS competition_name
-    FROM matches m JOIN sports s ON s.id = m.sport_id
-    JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id
-    LEFT JOIN competitions c ON c.id = m.competition_id
-    WHERE m.status IN ('live','paused') ORDER BY m.id`).all();
-  return rows.map((r) => ({
-    id: r.id, sport: r.sport_key, sportName: r.sport_name, competition: r.competition_name, status: r.status,
+// A few extra markets shown on the match card (double chance, plus/minus, handicap…).
+function getExtraMarkets(matchId, limit = 3) {
+  const rows = db.prepare(
+    `SELECT * FROM markets WHERE match_id = ? AND type NOT IN ('1x2','moneyline','match_winner')
+     ORDER BY id LIMIT ?`
+  ).all(matchId, limit);
+  return rows.map((mk) => ({
+    id: mk.id, type: mk.type, name: mk.name, status: mk.status,
+    selections: db.prepare('SELECT id, label, outcome_key, odds, suspended FROM market_selections WHERE market_id = ? ORDER BY id').all(mk.id),
+  }));
+}
+
+function getRecentBetCounts(matchIds) {
+  if (!matchIds.length) return {};
+  const placeholders = matchIds.map(() => '?').join(',');
+  const rows = db.prepare(`SELECT bs.match_id AS matchId, COUNT(*) AS c
+    FROM bet_selections bs JOIN bets b ON b.id = bs.bet_id
+    WHERE b.created_at >= datetime('now', '-5 minutes') AND bs.match_id IN (${placeholders})
+    GROUP BY bs.match_id`).all(...matchIds);
+  const out = {};
+  for (const r of rows) out[r.matchId] = r.c;
+  return out;
+}
+
+function mapSummaryRow(r) {
+  return {
+    id: r.id, sport: r.sport_key, sportName: r.sport_name, competition: r.competition_name,
+    competitionId: r.competition_id, status: r.status,
+    scheduledAt: r.scheduled_at,
     period: r.current_period, clockSeconds: r.clock_seconds, periodLength: r.period_length,
     homeScore: r.home_score, awayScore: r.away_score,
     home: { id: r.home_team_id, name: r.home_name, short: r.home_short, logo: r.home_logo, color: r.home_color },
     away: { id: r.away_team_id, name: r.away_name, short: r.away_short, logo: r.away_logo, color: r.away_color },
     primaryMarket: getPrimaryMarket(r.id),
-  }));
+    extraMarkets: getExtraMarkets(r.id),
+  };
+}
+
+function mapSummaryRowsWithActivity(rows) {
+  const counts = getRecentBetCounts(rows.map((r) => r.id));
+  return rows.map((r) => ({ ...mapSummaryRow(r), recentBets: counts[r.id] || 0 }));
+}
+
+const SUMMARY_SELECT = `SELECT m.*, s.key AS sport_key, s.name AS sport_name,
+    h.name AS home_name, h.short_name AS home_short, h.logo AS home_logo, h.color AS home_color,
+    a.name AS away_name, a.short_name AS away_short, a.logo AS away_logo, a.color AS away_color,
+    c.name AS competition_name, COALESCE(c.id, m.competition_id) AS competition_id
+    FROM matches m JOIN sports s ON s.id = m.sport_id
+    JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id
+    LEFT JOIN competitions c ON c.id = m.competition_id`;
+
+export function getLiveSummaries() {
+  const rows = db.prepare(`${SUMMARY_SELECT} WHERE m.status IN ('live','paused') ORDER BY m.id`).all();
+  return mapSummaryRowsWithActivity(rows);
 }
 
 export function getUpcoming(limit = 40) {
-  const rows = db.prepare(`SELECT m.*, s.key AS sport_key, s.name AS sport_name,
-    h.name AS home_name, h.short_name AS home_short, h.logo AS home_logo, h.color AS home_color,
-    a.name AS away_name, a.short_name AS away_short, a.logo AS away_logo, a.color AS away_color,
-    c.name AS competition_name
-    FROM matches m JOIN sports s ON s.id = m.sport_id
-    JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id
-    LEFT JOIN competitions c ON c.id = m.competition_id
-    WHERE m.status = 'scheduled' ORDER BY m.scheduled_at ASC LIMIT ?`).all(limit);
-  return rows.map((r) => ({
-    id: r.id, sport: r.sport_key, sportName: r.sport_name, competition: r.competition_name,
-    scheduledAt: r.scheduled_at, homeScore: r.home_score, awayScore: r.away_score,
-    home: { id: r.home_team_id, name: r.home_name, short: r.home_short, logo: r.home_logo, color: r.home_color },
-    away: { id: r.away_team_id, name: r.away_name, short: r.away_short, logo: r.away_logo, color: r.away_color },
-    primaryMarket: getPrimaryMarket(r.id),
-  }));
+  const rows = db.prepare(`${SUMMARY_SELECT} WHERE m.status = 'scheduled' ORDER BY m.scheduled_at ASC LIMIT ?`).all(limit);
+  return mapSummaryRowsWithActivity(rows);
 }
 
 export function getMatchesBySport(sportKey, status = null, limit = 60) {
   const sport = getSportByKey(sportKey);
   if (!sport) return [];
-  let sql = `SELECT m.id, m.status, m.home_score, m.away_score, m.current_period, m.clock_seconds,
-    h.short_name AS home_short, h.logo AS home_logo, a.short_name AS away_short, a.logo AS away_logo,
-    m.scheduled_at FROM matches m JOIN teams h ON h.id=m.home_team_id JOIN teams a ON a.id=m.away_team_id
-    WHERE m.sport_id = ?`;
+  let sql = `${SUMMARY_SELECT} WHERE m.sport_id = ?`;
   const params = [sport.id];
   if (status) { sql += ' AND m.status = ?'; params.push(status); }
-  sql += ' ORDER BY (m.status=\'live\') DESC, m.scheduled_at ASC LIMIT ?';
+  sql += " ORDER BY (m.status IN ('live','paused')) DESC, m.scheduled_at ASC LIMIT ?";
   params.push(limit);
-  return db.prepare(sql).all(...params);
+  return mapSummaryRowsWithActivity(db.prepare(sql).all(...params));
 }
 
 export function getLeaderboard(limit = 20) {
@@ -152,7 +199,17 @@ export function getLeaderboard(limit = 20) {
 }
 
 export function searchTeams(q) {
-  return db.prepare(`SELECT t.id, t.name, t.short_name, t.logo, s.key AS sport, t.strength
-    FROM teams t JOIN sports s ON s.id=t.sport_id WHERE t.name LIKE ? OR t.short_name LIKE ? LIMIT 20`)
-    .all(`%${q}%`, `%${q}%`);
+  const like = `%${q}%`;
+  const teams = db.prepare(`SELECT t.id, t.name, t.short_name, t.logo, t.color, s.key AS sport, t.strength
+    FROM teams t JOIN sports s ON s.id=t.sport_id WHERE t.name LIKE ? OR t.short_name LIKE ? LIMIT 12`)
+    .all(like, like);
+  const competitions = db.prepare(`SELECT c.id, c.name, c.key, c.season, s.key AS sport
+    FROM competitions c JOIN sports s ON s.id=c.sport_id WHERE c.name LIKE ? LIMIT 6`).all(like);
+  const matches = db.prepare(`SELECT m.id, m.status, s.key AS sport,
+      h.name AS home_name, h.short_name AS home_short, a.name AS away_name, a.short_name AS away_short
+    FROM matches m JOIN teams h ON h.id=m.home_team_id JOIN teams a ON a.id=m.away_team_id
+    JOIN sports s ON s.id=m.sport_id
+    WHERE h.name LIKE ? OR a.name LIKE ? OR h.short_name LIKE ? OR a.short_name LIKE ?
+    ORDER BY (m.status IN ('live','paused')) DESC, m.scheduled_at ASC LIMIT 10`).all(like, like, like, like);
+  return { teams, competitions, matches };
 }

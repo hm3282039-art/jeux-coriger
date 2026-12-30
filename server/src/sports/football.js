@@ -31,13 +31,26 @@ function elapsedMinutes(match) {
 }
 
 function pickScorer(players) {
-  const attackers = players.filter((p) => ['ST', 'CF', 'RW', 'LW', 'AM', 'CM', 'LF', 'RF'].includes(p.pos));
+  const attackers = players.filter((p) => ['ST', 'CF', 'RW', 'LW', 'AM', 'CM', 'LF', 'RF'].includes(p.pos || p.position));
   const pool = attackers.length ? attackers : players;
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
 function makeEvents() {
   return { list: [] };
+}
+
+// Scorer candidate selection: the most likely goalscorers of a squad.
+const SCORER_POSITIONS = ['ST', 'CF', 'RW', 'LW', 'AM', 'LF', 'RF'];
+function topScorerCandidates(players, limit = 3) {
+  // Lineups read the DB `position` column while live contexts use `pos`.
+  const attackers = (players || []).filter((p) => SCORER_POSITIONS.includes(p.pos || p.position));
+  const pool = (attackers.length ? attackers : players || []).slice();
+  pool.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  return pool.slice(0, limit);
+}
+function scorerWeight(p) {
+  return 1 + Math.max(0, (p.rating || 70) - 70) * 0.03;
 }
 
 function pushEvent(events, type, teamId, player, data = {}, text = '') {
@@ -60,6 +73,7 @@ export const football = {
       nextSubIndex: { home: 0, away: 0 },
       subMinutes: [58, 73, 85],
       firstScorer: null,
+      scorers: {},                      // playerId -> number of goals scored
       derived: derive(ctx),
       commentarySeed: Math.floor(Math.random() * 1e6),
     };
@@ -136,6 +150,8 @@ export const football = {
     state.stats[side].shotsOnTarget += 1;
     state.stats[side].xg += +(0.7 + Math.random() * 0.5).toFixed(2);
     state.firstScorer = state.firstScorer || side;
+    if (!state.scorers) state.scorers = {};
+    state.scorers[scorer.id] = (state.scorers[scorer.id] || 0) + 1;
 
     pushEvent(events, 'goal', ctx[side].team.id, scorer, {
       scorer: scorer.name, assist: assist ? assist.name : null,
@@ -221,6 +237,8 @@ export const football = {
       if (side === 'home') match.home_score += 1; else match.away_score += 1;
       state.stats[side].goals += 1; state.stats[side].xg += 0.9;
       state.firstScorer = state.firstScorer || side;
+      if (!state.scorers) state.scorers = {};
+      state.scorers[taker.id] = (state.scorers[taker.id] || 0) + 1;
       pushEvent(events, 'penalty_scored', team.id, taker, { homeScore: match.home_score, awayScore: match.away_score }, `But sur penalty de ${taker.name} ! ${match.home_score}-${match.away_score}.`);
     } else {
       pushEvent(events, 'penalty_missed', team.id, taker, {}, `Penalty manqué par ${taker.name}.`);
@@ -253,6 +271,17 @@ export const football = {
     probs['1x2_home'] = x12.home;
     probs['1x2_draw'] = x12.draw;
     probs['1x2_away'] = x12.away;
+
+    // Anytime scorer: P(player scores at least once) from the remaining xG share.
+    const remGoals = { home: d.rates.homePer90 * (remaining / 90), away: d.rates.awayPer90 * (remaining / 90) };
+    for (const side of ['home', 'away']) {
+      const pool = topScorerCandidates(ctx[side].players);
+      const totalWeight = pool.reduce((s, p) => s + scorerWeight(p), 0) || 1;
+      for (const p of pool) {
+        const already = (state.scorers && state.scorers[p.id]) > 0;
+        probs[`scorer_${p.id}`] = already ? 0 : 1 - Math.exp(-(remGoals[side] * scorerWeight(p)) / totalWeight);
+      }
+    }
 
     const total = match.home_score + match.away_score;
     let pOver = 0, pUnder = 0;
@@ -330,6 +359,10 @@ export const football = {
       { type: 'correct_score', name: 'Score exact', selections: [
         '0-0', '1-0', '0-1', '1-1', '2-0', '0-2', '2-1', '1-2', '2-2', '3-0', '0-3', '3-1', '1-3', '3-2', '2-3',
       ].map((k) => ({ outcome_key: `cs_${k}`, label: k })).concat([{ outcome_key: 'cs_other', label: 'Autre' }]) },
+      { type: 'scorer', name: 'Buteur (à tout moment)', selections: [
+        ...topScorerCandidates(ctx.home.players).map((p) => ({ outcome_key: `scorer_${p.id}`, label: `${p.name} (${ctx.home.team.short_name})` })),
+        ...topScorerCandidates(ctx.away.players).map((p) => ({ outcome_key: `scorer_${p.id}`, label: `${p.name} (${ctx.away.team.short_name})` })),
+      ] },
     ];
   },
 
@@ -362,6 +395,10 @@ export const football = {
         return 'lost';
       case 'correct_score':
         return this.evaluateCorrectScore(outcomeKey, match);
+      case 'scorer': {
+        const pid = Number(String(outcomeKey).replace('scorer_', ''));
+        return (state.scorers && state.scorers[pid] > 0) ? 'won' : 'lost';
+      }
     }
     return 'lost';
   },

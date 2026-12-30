@@ -13,7 +13,7 @@ export function bindSupervisor(s) { supervisor = s; }
 router.get('/data-status', (req, res) => res.json(getDataProvidersStatus()));
 router.get('/search', (req, res) => {
   const q = String(req.query.q || '').trim();
-  if (q.length < 2) return res.json([]);
+  if (q.length < 2) return res.json({ teams: [], competitions: [], matches: [] });
   res.json(searchTeams(q));
 });
 router.get('/sports', (req, res) => res.json(getSports()));

@@ -27,24 +27,24 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto mt-8 card p-6">
+    <div className="max-w-md mx-auto mt-6 card p-6">
       <h1 className="text-2xl font-black text-center mb-1">
-        ODD<span className="text-[#e11d48]">SCORE</span>
+        ODD<span className="text-[#d81f2a]">SCORE</span>
       </h1>
-      <p className="text-xs text-zinc-400 text-center mb-5">
+      <p className="text-xs text-zinc-500 text-center mb-5">
         Compte virtuel gratuit — 10 000,00 € fictifs offerts à l’inscription.
       </p>
 
-      <div className="grid grid-cols-2 gap-1 bg-[#0b0d10] p-1 rounded-lg mb-4">
+      <div className="grid grid-cols-2 gap-1 bg-zinc-100 p-1 rounded-lg mb-4">
         <button
           onClick={() => setMode('login')}
-          className={`py-2 rounded-md text-sm font-semibold ${mode === 'login' ? 'bg-[#e11d48] text-white' : 'text-zinc-400'}`}
+          className={`py-2 rounded-md text-sm font-bold transition ${mode === 'login' ? 'bg-[#d81f2a] text-white' : 'text-zinc-500'}`}
         >
           Connexion
         </button>
         <button
           onClick={() => setMode('register')}
-          className={`py-2 rounded-md text-sm font-semibold ${mode === 'register' ? 'bg-[#e11d48] text-white' : 'text-zinc-400'}`}
+          className={`py-2 rounded-md text-sm font-bold transition ${mode === 'register' ? 'bg-[#d81f2a] text-white' : 'text-zinc-500'}`}
         >
           Inscription
         </button>
@@ -52,43 +52,43 @@ export default function LoginPage() {
 
       <form onSubmit={submit} className="space-y-3">
         <div>
-          <label className="text-xs text-zinc-400 block mb-1">Nom d’utilisateur</label>
+          <label className="text-xs font-semibold text-zinc-600 block mb-1">Nom d’utilisateur</label>
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
-            className="w-full bg-[#0b0d10] border border-[#252b36] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#e11d48]"
+            className="input-light"
             placeholder="demo"
           />
         </div>
         <div>
-          <label className="text-xs text-zinc-400 block mb-1">Mot de passe</label>
+          <label className="text-xs font-semibold text-zinc-600 block mb-1">Mot de passe</label>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            className="w-full bg-[#0b0d10] border border-[#252b36] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#e11d48]"
+            className="input-light"
             placeholder="••••••••"
           />
         </div>
         {error && (
-          <div className="text-xs text-rose-400 bg-rose-950/50 border border-rose-700/40 rounded-lg p-2.5">
+          <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-md p-2.5">
             {error}
           </div>
         )}
         <button
           disabled={busy}
-          className="w-full py-2.5 rounded-lg bg-[#e11d48] hover:bg-[#f43f5e] text-white font-bold text-sm transition disabled:opacity-50"
+          className="btn-red w-full py-2.5 text-sm disabled:opacity-50"
         >
           {busy ? 'Chargement…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
         </button>
       </form>
 
-      <div className="mt-4 pt-4 border-t border-[#252b36] text-xs text-zinc-500 space-y-1">
+      <div className="mt-4 pt-4 border-t border-zinc-200 text-xs text-zinc-500 space-y-1">
         <div>Comptes de démonstration :</div>
-        <div>• Utilisateur : <code className="text-zinc-300">demo</code> / <code className="text-zinc-300">demo1234</code></div>
-        <div>• Admin : <code className="text-zinc-300">admin</code> / <code className="text-zinc-300">admin1234</code></div>
+        <div>• Utilisateur : <code className="text-zinc-800 bg-zinc-100 px-1 rounded">demo</code> / <code className="text-zinc-800 bg-zinc-100 px-1 rounded">demo1234</code></div>
+        <div>• Admin : <code className="text-zinc-800 bg-zinc-100 px-1 rounded">admin</code> / <code className="text-zinc-800 bg-zinc-100 px-1 rounded">admin1234</code></div>
       </div>
     </div>
   );

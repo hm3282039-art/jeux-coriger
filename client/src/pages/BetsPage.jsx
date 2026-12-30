@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download } from 'lucide-react';
+import { Download, Ticket } from 'lucide-react';
 import { api, formatEUR } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const STATUS_BADGE = {
-  pending: 'bg-amber-950/60 text-amber-400 border-amber-700/40',
-  won: 'bg-emerald-950/60 text-emerald-400 border-emerald-700/40',
-  lost: 'bg-rose-950/60 text-rose-400 border-rose-700/40',
-  cashed_out: 'bg-sky-950/60 text-sky-400 border-sky-700/40',
-  cancelled: 'bg-zinc-800 text-zinc-400 border-zinc-700',
+  pending: 'bg-amber-50 text-amber-700 border-amber-200',
+  won: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  lost: 'bg-rose-50 text-rose-700 border-rose-200',
+  cashed_out: 'bg-sky-50 text-sky-700 border-sky-200',
+  cancelled: 'bg-zinc-100 text-zinc-500 border-zinc-200',
 };
 const STATUS_LABEL = {
   pending: 'En cours',
@@ -83,8 +83,8 @@ export default function BetsPage() {
   if (!user) {
     return (
       <div className="card p-8 text-center">
-        <p className="text-zinc-400 text-sm mb-3">Connectez-vous pour consulter votre historique de paris.</p>
-        <Link to="/login" className="inline-block px-4 py-2 rounded-lg bg-[#e11d48] text-white font-bold text-sm">Connexion</Link>
+        <p className="text-zinc-500 text-sm mb-3">Connectez-vous pour consulter votre historique de paris.</p>
+        <Link to="/login" className="btn-red px-4 py-2 text-sm">Connexion</Link>
       </div>
     );
   }
@@ -92,11 +92,14 @@ export default function BetsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-black">Mes paris</h1>
+        <h1 className="text-2xl font-black flex items-center gap-2 text-zinc-900">
+          <Ticket className="w-6 h-6 text-[#d81f2a]" />
+          Mes paris
+        </h1>
         {filtered.length > 0 && (
           <button
             onClick={exportCSV}
-            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-[#171b23] border border-[#252b36] hover:border-[#e11d48] text-zinc-200 font-semibold"
+            className="btn-ghost text-xs px-3 py-1.5"
           >
             <Download className="w-3.5 h-3.5" />Exporter CSV
           </button>
@@ -108,10 +111,10 @@ export default function BetsPage() {
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
               filter === f.key
-                ? 'bg-[#e11d48] text-white'
-                : 'bg-[#171b23] text-zinc-400 hover:bg-[#222834] hover:text-white border border-[#252b36]'
+                ? 'bg-[#121a2b] text-white'
+                : 'bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-100'
             }`}
           >
             {f.label}
@@ -120,7 +123,7 @@ export default function BetsPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-zinc-500">Chargement…</div>
+        <div className="card p-6 text-sm text-zinc-500">Chargement…</div>
       ) : filtered.length === 0 ? (
         <div className="card p-8 text-center text-sm text-zinc-500">Aucun pari pour ce filtre.</div>
       ) : (
@@ -129,48 +132,48 @@ export default function BetsPage() {
             const prev = previews[b.id];
             return (
               <div key={b.id} className="card p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#252b36]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-zinc-200">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-sm">Ticket #{b.id}</span>
-                    <span className="text-xs text-zinc-500 uppercase">{b.type}</span>
-                    <span className={`text-xs px-2 py-0.5 rounded border ${STATUS_BADGE[b.status] || STATUS_BADGE.cancelled}`}>
+                    <span className="text-xs text-zinc-400 uppercase font-semibold">{b.type}</span>
+                    <span className={`text-xs px-2 py-0.5 rounded border font-semibold ${STATUS_BADGE[b.status] || STATUS_BADGE.cancelled}`}>
                       {STATUS_LABEL[b.status] || b.status}
                     </span>
                   </div>
-                  <div className="text-xs text-zinc-400">
+                  <div className="text-xs text-zinc-500">
                     {new Date(b.created_at).toLocaleString('fr-FR')}
                   </div>
                 </div>
 
                 <div className="space-y-1.5 mb-3">
                   {b.selections?.map((s) => (
-                    <div key={s.id} className="flex items-center justify-between text-sm bg-[#171b23] px-3 py-1.5 rounded">
-                      <span>{s.label}</span>
-                      <span className="font-bold text-[#e11d48]">@{Number(s.odds_at_bet).toFixed(2)}</span>
+                    <div key={s.id} className="flex items-center justify-between text-sm bg-zinc-50 px-3 py-1.5 rounded border border-zinc-100">
+                      <span className="text-zinc-800 font-medium">{s.label}</span>
+                      <span className="font-black text-[#d81f2a] tabular-nums">@{Number(s.odds_at_bet).toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                  <div className="flex gap-4">
-                    <span>Mise : <strong>{formatEUR(b.stake_cents)}</strong></span>
-                    <span>Cote : <strong>{Number(b.total_odds).toFixed(2)}</strong></span>
-                    <span>Gain pot. : <strong className="text-[#22c55e]">{formatEUR(b.potential_win_cents)}</strong></span>
+                  <div className="flex gap-4 text-zinc-600">
+                    <span>Mise : <strong className="text-zinc-900">{formatEUR(b.stake_cents)}</strong></span>
+                    <span>Cote : <strong className="text-zinc-900">{Number(b.total_odds).toFixed(2)}</strong></span>
+                    <span>Gain pot. : <strong className="text-emerald-600">{formatEUR(b.potential_win_cents)}</strong></span>
                   </div>
                   {b.status === 'pending' && (
                     <div className="flex items-center gap-2">
                       {!prev && (
-                        <button onClick={() => checkCashout(b.id)} className="text-xs px-3 py-1.5 rounded-lg bg-[#1c212b] hover:bg-[#252b36] font-semibold">
+                        <button onClick={() => checkCashout(b.id)} className="text-xs px-3 py-1.5 rounded-md bg-zinc-100 hover:bg-zinc-200 font-semibold text-zinc-700">
                           Calculer Cashout
                         </button>
                       )}
                       {prev?.available && (
-                        <button onClick={() => doCashout(b.id)} className="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+                        <button onClick={() => doCashout(b.id)} className="text-xs px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
                           Cashout {formatEUR(prev.valueCents)}
                         </button>
                       )}
                       {prev && !prev.available && (
-                        <span className="text-xs text-zinc-500">Cashout indisponible</span>
+                        <span className="text-xs text-zinc-400">Cashout indisponible</span>
                       )}
                     </div>
                   )}

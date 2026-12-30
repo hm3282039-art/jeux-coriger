@@ -23,6 +23,7 @@ export function teamSportEngine(config) {
     sport, periods, breaks, halftimeAfterPeriod = 2,
     baseTotal, scoreMode, increments, threeChance = 0,
     statTemplate, flavour, marketLines,
+    playerMarkets = [],
   } = config;
 
   const totalMatchMinutes = (periods.reduce((s, p) => s + p.length, 0) / 60);
@@ -46,8 +47,22 @@ export function teamSportEngine(config) {
       flavourState: {},
       subMinutes: config.subMinutes || [],
       nextSubIndex: 0,
+      scorers: {},
       commentarySeed: Math.floor(Math.random() * 1e6),
     };
+  }
+
+  // Pick the players for a player-market: best-rated at the listed positions.
+  function candidates(players, positions, perTeam) {
+    const eligible = (players || []).filter((p) => positions.includes(p.position || p.pos));
+    const pool = (eligible.length ? eligible : players || []).slice();
+    pool.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    return pool.slice(0, perTeam);
+  }
+
+  // Weight a player's chance to score by rating (higher rating → more likely).
+  function weightFor(p) {
+    return 1 + Math.max(0, (p.rating || 70) - 70) * 0.03;
   }
 
   function tick(match, state, delta, ctx) {
@@ -116,7 +131,11 @@ export function teamSportEngine(config) {
       label = '🏒 But';
     }
     const scorer = ctx[side].players[Math.floor(Math.random() * ctx[side].players.length)];
-    events.list.push({ type: scoreMode === 'points' ? 'basket' : 'goal', teamId: team.id, playerId: scorer.id, data: { player: scorer.name, points: pts, homeScore: match.home_score, awayScore: match.away_score }, text: `${label} - ${scorer.name} (${match.home_score}-${match.away_score}).` });
+    if (scorer) {
+      if (!state.scorers) state.scorers = {};
+      state.scorers[scorer.id] = (state.scorers[scorer.id] || 0) + 1;
+    }
+    events.list.push({ type: scoreMode === 'points' ? 'basket' : 'goal', teamId: team.id, playerId: scorer?.id ?? null, data: { player: scorer?.name || '', points: pts, homeScore: match.home_score, awayScore: match.away_score }, text: `${label} - ${scorer?.name || team.short_name} (${match.home_score}-${match.away_score}).` });
   }
 
   function outcomeProbabilities(match, state, ctx) {
@@ -150,6 +169,22 @@ export function teamSportEngine(config) {
     if (state.firstScorer === 'home') { probs['fts_home'] = 1; probs['fts_away'] = 0; }
     else if (state.firstScorer === 'away') { probs['fts_home'] = 0; probs['fts_away'] = 1; }
     else { const share = d.rates.homePer90 / (d.rates.homePer90 + d.rates.awayPer90 + 1e-6); const pAny = 1 - dist[`${match.home_score}-${match.away_score}`] || 1; probs['fts_home'] = share * pAny; probs['fts_away'] = (1 - share) * pAny; }
+
+    // Player markets (e.g. anytime scorer for NHL): Poisson from remaining scoring rate.
+    if (playerMarkets.length) {
+      const remScale = remaining / 90;
+      for (const pm of playerMarkets) {
+        for (const side of ['home', 'away']) {
+          const pool = candidates(ctx[side].players, pm.positions || [], pm.perTeam || 3);
+          const totalW = pool.reduce((s, p) => s + weightFor(p), 0) || 1;
+          const sideRate = d.rates[`${side}Per90`] * (baseTotal / 2.55) * remScale;
+          for (const p of pool) {
+            const already = state.scorers && state.scorers[p.id] > 0;
+            probs[`${pm.prefix}_${p.id}`] = already ? 0 : 1 - Math.exp(-(sideRate * weightFor(p)) / totalW);
+          }
+        }
+      }
+    }
     return probs;
   }
 
@@ -172,6 +207,18 @@ export function teamSportEngine(config) {
       specs.push({ type: 'handicap', name: `Handicap ${s > 0 ? '+' : ''}${s}`, config: { spread: s }, selections: [
         { outcome_key: `spread_home_${s}`, label: `${h} -${s}` }, { outcome_key: `spread_away_${s}`, label: `${a} +${s}` },
       ] });
+    }
+    for (const pm of playerMarkets) {
+      specs.push({
+        type: pm.type,
+        name: pm.name,
+        selections: [
+          ...candidates(ctx.home.players, pm.positions || [], pm.perTeam || 3)
+            .map((p) => ({ outcome_key: `${pm.prefix}_${p.id}`, label: `${p.name} (${h})` })),
+          ...candidates(ctx.away.players, pm.positions || [], pm.perTeam || 3)
+            .map((p) => ({ outcome_key: `${pm.prefix}_${p.id}`, label: `${p.name} (${a})` })),
+        ],
+      });
     }
     return specs;
   }
@@ -198,6 +245,10 @@ export function teamSportEngine(config) {
       const isHome = outcomeKey.startsWith('spread_home');
       const diff = isHome ? h - a - spread : a - h + spread;
       return diff > 0 ? 'won' : diff < 0 ? 'lost' : 'void';
+    }
+    if (marketType === 'scorer') {
+      const pid = Number(String(outcomeKey).replace('scorer_', ''));
+      return state.scorers && state.scorers[pid] > 0 ? 'won' : 'lost';
     }
     return 'lost';
   }

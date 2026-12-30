@@ -10,6 +10,7 @@ import db from './db/index.js';
 import { mountApi } from './api/index.js';
 import { createRealtime } from './realtime/socket.js';
 import { createSupervisor } from './match/supervisor.js';
+import { backfillPrematchMarkets } from './match/setup.js';
 import { seed } from './data/seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -46,6 +47,14 @@ const sportCount = db.prepare('SELECT COUNT(*) AS c FROM sports').get().c;
 if (sportCount === 0) {
   console.log('[seed] base vide — génération des données…');
   seed(true).then((r) => console.log('[seed] terminé:', r)).catch((e) => console.error('[seed] erreur', e));
+}
+
+// Pre-match odds: make sure every scheduled match has opening markets/odds.
+try {
+  const n = backfillPrematchMarkets();
+  if (n > 0) console.log(`[prematch] cotes d'ouverture créées pour ${n} match(s) programmé(s).`);
+} catch (e) {
+  console.error('[prematch] erreur backfill:', e.message);
 }
 
 // Force-run when explicitly requested (testing / demo) so the simulation keeps

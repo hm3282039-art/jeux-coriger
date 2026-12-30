@@ -56,7 +56,7 @@ function simulateSet(startHome, startAway, homeServePoint, awayServePoint, pTieb
 
 function simulateMatch(state, iterations = 900) {
   const d = state.derived;
-  let homeWin = 0, awayWin = 0, fsHome = 0, totalSum = 0;
+  let homeWin = 0, awayWin = 0, firstSetHome = 0, totalSum = 0;
   const setsCount = { '2-0': 0, '2-1': 0, '1-2': 0, '0-2': 0 };
   const gamesDist = {};
   for (let it = 0; it < iterations; it++) {
@@ -64,33 +64,33 @@ function simulateMatch(state, iterations = 900) {
     let server = state.server;
     let firstSetWinner = state.firstSetWinner;
     let total = state.totalGames;
-    let setResults = [];
     // Current (in-progress) set first.
     if (state.currentSet.home > 0 || state.currentSet.away > 0) {
       const w = simulateSet(state.currentSet.home, state.currentSet.away, d.homeServePoint, d.awayServePoint, d.pTiebreak, server);
       if (w === 'home') sh++; else sa++;
-      setResults.push(w);
-      total += (6 + Math.floor(Math.random() * 4));
-      if (!firstSetWinner) { firstSetWinner = w; }
+      total += 6;
+      if (!firstSetWinner) firstSetWinner = w;
       server = server === 'home' ? 'away' : 'home';
     }
     let guard = 0;
     while (sh < 2 && sa < 2 && guard++ < 10) {
       const w = simulateSet(0, 0, d.homeServePoint, d.awayServePoint, d.pTiebreak, server);
       if (w === 'home') sh++; else sa++;
-      setResults.push(w);
-      total += (6 + Math.floor(Math.random() * 5));
+      if (!firstSetWinner) firstSetWinner = w;
+      total += 6 + Math.floor(Math.random() * 4);
       server = server === 'home' ? 'away' : 'home';
     }
-    if (sh > sa) { homeWin++; setsCount[`${sh}-${sa}`] = (setsCount[`${sh}-${sa}`] || 0) + 1; }
-    else { awayWin++; setsCount[`${sa}-${sh}`] = (setsCount[`${sa}-${sh}`] || 0) + 1; }
-    if (firstSetWinner === 'home') fsHome++;
+    if (sh > sa) homeWin++; else awayWin++;
+    // Sets are recorded home-away (matches the cs_<home>-<away> outcome keys).
+    const key = `${sh}-${sa}`;
+    if (setsCount[key] != null) setsCount[key] += 1;
+    if (firstSetWinner === 'home') firstSetHome++;
     totalSum += total;
     gamesDist[total] = (gamesDist[total] || 0) + 1;
   }
   return {
     mw_home: homeWin / iterations, mw_away: awayWin / iterations,
-    fs_home: fsHome / iterations, fs_away: 1 - fsHome / iterations,
+    fs_home: firstSetHome / iterations, fs_away: 1 - firstSetHome / iterations,
     setsCount, gamesDist, avgGames: totalSum / iterations,
   };
 }
@@ -162,10 +162,15 @@ export const tennis = {
   outcomeProbabilities(match, state, ctx) {
     const r = simulateMatch(state, 900);
     const probs = { mw_home: r.mw_home, mw_away: r.mw_away, fs_home: r.fs_home, fs_away: r.fs_away };
-    probs['cs_2-0'] = r.setsCount['2-0'] || 0;
-    probs['cs_2-1'] = r.setsCount['2-1'] || 0;
-    probs['cs_1-2'] = r.setsCount['1-2'] || 0;
-    probs['cs_0-2'] = r.setsCount['0-2'] || 0;
+    // If the first set is already decided, that market becomes certain.
+    if (state.firstSetWinner === 'home') { probs.fs_home = 1; probs.fs_away = 0; }
+    else if (state.firstSetWinner === 'away') { probs.fs_home = 0; probs.fs_away = 1; }
+    // Set-score probabilities (normalised to 0..1; counts are already home-away).
+    const totalSets = Object.values(r.setsCount).reduce((a, b) => a + b, 0) || 1;
+    probs['cs_2-0'] = (r.setsCount['2-0'] || 0) / totalSets;
+    probs['cs_2-1'] = (r.setsCount['2-1'] || 0) / totalSets;
+    probs['cs_1-2'] = (r.setsCount['1-2'] || 0) / totalSets;
+    probs['cs_0-2'] = (r.setsCount['0-2'] || 0) / totalSets;
     const line = 21.5;
     let over = 0, under = 0;
     for (const [g, c] of Object.entries(r.gamesDist)) {

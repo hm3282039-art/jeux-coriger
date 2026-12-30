@@ -8,7 +8,9 @@ export const MARGIN = CONFIG.BOOKMAKER_MARGIN;
 export function probToOdds(prob, margin = MARGIN) {
   if (!prob || prob <= 0) return null; // cannot price an impossible outcome
   const p = Math.min(prob, 0.98);
-  return Math.round((1 / (p * (1 + margin))) * 100) / 100;
+  // Decimal odds can never go below 1.01 (a probability close to 1 with the
+  // margin applied would otherwise produce an invalid sub-1.00 price).
+  return Math.max(1.01, Math.round((1 / (p * (1 + margin))) * 100) / 100);
 }
 
 // Fair implied probability recovered from a decimal odd (strips the margin).

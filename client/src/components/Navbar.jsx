@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Flame, Home, Trophy, Ticket, Shield, User, LogOut, LogIn } from 'lucide-react';
+import { Ticket, Trophy, Shield, User, LogOut, LogIn, Menu, X } from 'lucide-react';
+import { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatEUR } from '../api.js';
 import SearchBar from './SearchBar.jsx';
@@ -7,57 +8,96 @@ import SearchBar from './SearchBar.jsx';
 export default function Navbar() {
   const { user, balanceCents, logout } = useAuth();
   const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
 
   const linkCls = (to) =>
-    `flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition ${
-      pathname === to ? 'bg-[#e11d48] text-white' : 'text-zinc-300 hover:bg-[#1c212b] hover:text-white'
+    `px-3 py-2 rounded-md text-sm font-bold transition whitespace-nowrap ${
+      pathname === to ? 'bg-black/25 text-white' : 'text-white/90 hover:bg-black/15'
     }`;
 
+  const nav = (
+    <>
+      <Link to="/" className={linkCls('/')}>Sport</Link>
+      <Link to="/live" className={linkCls('/live')}>Live</Link>
+      <Link to="/sports/football" className={linkCls('/sports/football')}>Football</Link>
+      <Link to="/sports/basketball" className={linkCls('/sports/basketball')}>Basketball</Link>
+      <Link to="/sports/nhl" className={linkCls('/sports/nhl')}>Hockey sur glace</Link>
+      <Link to="/sports/tennis" className={linkCls('/sports/tennis')}>Tennis</Link>
+      <Link to="/bets" className={linkCls('/bets')}>Mes paris</Link>
+      <Link to="/leaderboard" className={linkCls('/leaderboard')}>Classement</Link>
+      {user?.role === 'admin' && <Link to="/admin" className={linkCls('/admin')}>Admin</Link>}
+    </>
+  );
+
   return (
-    <header className="sticky top-0 z-40 bg-[#0e1116]/95 backdrop-blur border-b border-[#252b36]">
-      <div className="max-w-[1440px] mx-auto px-4 h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-6">
-          <Link to="/" className="flex items-center gap-2 font-black text-xl tracking-tight">
-            <span className="w-8 h-8 rounded-lg bg-[#e11d48] flex items-center justify-center text-white text-sm">OS</span>
-            <span className="text-white">ODD<span className="text-[#e11d48]">SCORE</span></span>
-          </Link>
-          <nav className="hidden md:flex items-center gap-1">
-            <Link to="/" className={linkCls('/')}><Home className="w-4 h-4" />Accueil</Link>
-            <Link to="/live" className={linkCls('/live')}><Flame className="w-4 h-4" />En direct</Link>
-            <Link to="/sports/football" className={linkCls('/sports/football')}>⚽ Football</Link>
-            <Link to="/sports/basketball" className={linkCls('/sports/basketball')}>🏀 NBA</Link>
-            <Link to="/sports/nhl" className={linkCls('/sports/nhl')}>🏒 NHL</Link>
-            <Link to="/sports/tennis" className={linkCls('/sports/tennis')}>🎾 Tennis</Link>
-            <Link to="/bets" className={linkCls('/bets')}><Ticket className="w-4 h-4" />Mes paris</Link>
-            <Link to="/leaderboard" className={linkCls('/leaderboard')}><Trophy className="w-4 h-4" />Classement</Link>
-            {user?.role === 'admin' && (
-              <Link to="/admin" className={linkCls('/admin')}><Shield className="w-4 h-4" />Admin</Link>
+    <header className="sticky top-0 z-40 shadow-md">
+      {/* Responsible gaming banner */}
+      <div className="bg-[#ffd200] text-[#161b26] text-[11px] sm:text-xs font-semibold px-4 py-1.5 text-center">
+        Simulation 100% virtuelle — aucune monnaie réelle. Jouez de façon responsable.
+      </div>
+
+      {/* Red main bar */}
+      <div className="bg-[#d81f2a]">
+        <div className="max-w-[1500px] mx-auto px-4 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setOpen((v) => !v)}
+              className="lg:hidden p-2 rounded-md text-white hover:bg-black/15"
+              aria-label="Menu"
+            >
+              {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+            <Link to="/" className="flex items-center gap-2 font-black text-xl tracking-tight text-white italic">
+              <span className="w-7 h-7 rounded-md bg-white text-[#d81f2a] flex items-center justify-center text-xs not-italic">OS</span>
+              ODDSCORE
+            </Link>
+          </div>
+
+          <nav className="hidden lg:flex items-center gap-1">{nav}</nav>
+
+          <div className="flex items-center gap-2">
+            <SearchBar />
+            {user ? (
+              <>
+                <div className="hidden md:flex items-center gap-2 bg-black/20 rounded-md px-3 py-1.5 text-sm text-white">
+                  <span className="text-white/70 text-xs">Solde</span>
+                  <span className="font-bold text-[#ffd200]">{formatEUR(balanceCents)}</span>
+                </div>
+                <Link
+                  to="/profile"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/15 hover:bg-white/25 text-white text-sm font-semibold"
+                >
+                  <User className="w-4 h-4" />
+                  <span className="hidden sm:inline">{user.username}</span>
+                </Link>
+                <button onClick={logout} className="p-2 rounded-md text-white/80 hover:text-white hover:bg-black/20" title="Déconnexion">
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="px-3 py-1.5 rounded-md bg-white text-[#d81f2a] hover:bg-zinc-100 text-sm font-bold"
+                >
+                  Inscription
+                </Link>
+                <Link
+                  to="/login"
+                  className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-black/20 hover:bg-black/30 text-white text-sm font-bold"
+                >
+                  <LogIn className="w-4 h-4" />Connexion
+                </Link>
+              </>
             )}
-          </nav>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <SearchBar />
-          {user ? (
-            <>
-              <div className="hidden sm:flex items-center gap-2 bg-[#171b23] border border-[#252b36] rounded-lg px-3 py-1.5 text-sm">
-                <span className="text-zinc-400">Solde</span>
-                <span className="font-bold text-[#22c55e]">{formatEUR(balanceCents)}</span>
-              </div>
-              <Link to="/profile" className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1c212b] hover:bg-[#252b36] text-sm font-medium">
-                <User className="w-4 h-4 text-zinc-400" />
-                <span>{user.username}</span>
-              </Link>
-              <button onClick={logout} className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-[#1c212b]" title="Déconnexion">
-                <LogOut className="w-4 h-4" />
-              </button>
-            </>
-          ) : (
-            <Link to="/login" className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#e11d48] hover:bg-[#f43f5e] text-white text-sm font-semibold transition">
-              <LogIn className="w-4 h-4" />Connexion
-            </Link>
-          )}
-        </div>
+        {open && (
+          <nav className="lg:hidden flex flex-wrap items-center gap-1 px-4 pb-3 border-t border-black/10">
+            {nav}
+          </nav>
+        )}
       </div>
     </header>
   );

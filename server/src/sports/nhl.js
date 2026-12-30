@@ -14,6 +14,15 @@ const engine = teamSportEngine({
   increments: [1],
   statTemplate: { goals: 0, shots: 0, saves: 0, penalties: 0, powerplayGoals: 0, faceoffs: 0 },
   marketLines: { total: [5.5, 6.5], spread: [1.5] },
+  playerMarkets: [
+    {
+      type: 'scorer',
+      name: 'Buteur (à tout moment)',
+      positions: ['C', 'LW', 'RW', 'F'],
+      perTeam: 3,
+      prefix: 'scorer',
+    },
+  ],
   flavour: (match, state, ctx, delta, fatigue, events, sport) => {
     const mins = delta / 60;
     const side = (s) => {

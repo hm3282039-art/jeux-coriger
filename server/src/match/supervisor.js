@@ -6,6 +6,7 @@ import { probToOdds } from '../odds/index.js';
 import { settleMatch } from '../betting/index.js';
 import { CONFIG } from '../config.js';
 import { getMatchDetail, getLiveSummaries } from './service.js';
+import { sportKeyOf, buildContext, ensureLineups, ensureLiveMarkets } from './setup.js';
 
 const liveContexts = new Map(); // matchId -> ctx (teams + starters)
 let pausedState = false;
@@ -14,10 +15,6 @@ let lastSummaryAt = 0;
 let rt = null;
 let loopTimer = null;
 
-function sportKeyOf(sportId) {
-  const r = db.prepare('SELECT key FROM sports WHERE id = ?').get(sportId);
-  return r ? r.key : null;
-}
 function getSetting(key) {
   const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
   return r ? r.value : null;
@@ -29,48 +26,8 @@ function firstPeriodLength(sportKey) {
   return 0;
 }
 
-function buildContext(match) {
-  const homeTeam = db.prepare('SELECT * FROM teams WHERE id = ?').get(match.home_team_id);
-  const awayTeam = db.prepare('SELECT * FROM teams WHERE id = ?').get(match.away_team_id);
-  const homePlayers = db.prepare(`SELECT p.id,p.name,p.position,p.rating,p.form
-    FROM match_lineups ml JOIN players p ON p.id = ml.player_id
-    WHERE ml.match_id = ? AND ml.team_id = ? ORDER BY ml.id`).all(match.id, match.home_team_id);
-  const awayPlayers = db.prepare(`SELECT p.id,p.name,p.position,p.rating,p.form
-    FROM match_lineups ml JOIN players p ON p.id = ml.player_id
-    WHERE ml.match_id = ? AND ml.team_id = ? ORDER BY ml.id`).all(match.id, match.away_team_id);
-  return { home: { team: homeTeam, players: homePlayers }, away: { team: awayTeam, players: awayPlayers } };
-}
-
-function ensureLineups(match) {
-  const cnt = db.prepare('SELECT COUNT(*) AS c FROM match_lineups WHERE match_id = ?').get(match.id).c;
-  if (cnt > 0) return;
-  for (const teamId of [match.home_team_id, match.away_team_id]) {
-    const roster = db.prepare('SELECT player_id FROM team_roster WHERE team_id = ? ORDER BY is_starter DESC, player_id').all(teamId);
-    const starters = roster.filter((_, i) => i < 11);
-    const pick = starters.length >= 1 ? starters : roster.slice(0, 11);
-    for (const r of pick) {
-      db.prepare('INSERT INTO match_lineups (match_id, team_id, player_id, is_starter) VALUES (?, ?, ?, 1)')
-        .run(match.id, teamId, r.player_id);
-    }
-  }
-}
-
 function createMarkets(match, engine, ctx, state) {
-  const specs = engine.marketSpecs(ctx);
-  const probs = engine.outcomeProbabilities(match, state, ctx);
-  for (const spec of specs) {
-    const mId = db.prepare('INSERT INTO markets (match_id, sport_id, type, name, status, config) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(match.id, match.sport_id, spec.type, spec.name, 'open', JSON.stringify(spec.config || {})).lastInsertRowid;
-    for (const sel of spec.selections) {
-      const p = probs[sel.outcome_key] || 0;
-      const rawOdds = probToOdds(p);
-      const odds = rawOdds ?? 1.01;
-      const suspended = rawOdds == null ? 1 : 0;
-      db.prepare(`INSERT INTO market_selections (market_id, label, outcome_key, odds, probability, suspended, updated_at)
-                  VALUES (?, ?, ?, ?, ?, ?, ?)`)
-        .run(mId, sel.label, sel.outcome_key, odds, p, suspended, new Date().toISOString());
-    }
-  }
+  return ensureLiveMarkets(match, engine, ctx, state);
 }
 
 export function startMatch(matchId) {
@@ -100,15 +57,20 @@ export function startMatch(matchId) {
 
 function updateSelectionsOdds(matchId, probs) {
   const markets = db.prepare('SELECT id FROM markets WHERE match_id = ?').all(matchId);
-  const selStmt = db.prepare('SELECT id, outcome_key, odds, probability FROM market_selections WHERE market_id = ?');
+  const selStmt = db.prepare('SELECT id, outcome_key, odds, probability, suspended FROM market_selections WHERE market_id = ?');
   const upd = db.prepare('UPDATE market_selections SET odds = ?, probability = ?, updated_at = ? WHERE id = ?');
+  const suspend = db.prepare('UPDATE market_selections SET suspended = 1, probability = 0, updated_at = ? WHERE id = ?');
   const hist = db.prepare('INSERT INTO odds_history (market_selection_id, odds, probability, reason, at) VALUES (?, ?, ?, ?, ?)');
   for (const m of markets) {
     for (const sel of selStmt.all(m.id)) {
       const p = probs[sel.outcome_key];
       if (p == null) continue;
       const odds = probToOdds(p);
-      if (odds == null) continue;
+      if (odds == null) {
+        // Outcome is already decided (e.g. a scorer who has scored) → suspend.
+        if (!sel.suspended) suspend.run(new Date().toISOString(), sel.id);
+        continue;
+      }
       if (Math.abs(sel.odds - odds) > 0.001 || Math.abs(sel.probability - p) > 0.0005) {
         hist.run(sel.id, odds, p, 'live_update', new Date().toISOString());
       }
@@ -147,6 +109,10 @@ function processMatch(id, nowMs) {
   const sportKey = sportKeyOf(match.sport_id);
   const engine = getEngine(sportKey);
   const state = JSON.parse(match.state_json || '{}');
+
+  // Safety net: a match resumed after a restart without pre-built markets.
+  const marketCount = db.prepare('SELECT COUNT(*) AS c FROM markets WHERE match_id = ?').get(id).c;
+  if (marketCount === 0) ensureLiveMarkets(match, engine, ctx, state);
 
   let delta = Math.floor((nowMs - new Date(match.last_tick).getTime()) / 1000);
   if (delta < 0) delta = 0;
