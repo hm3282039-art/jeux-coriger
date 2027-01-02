@@ -20,6 +20,7 @@ import pandas as pd
 import requests
 
 DEFAULT_BASE_URL = "https://api-web.nhle.com/v1"
+STATSAPI_BASE_URL = "https://statsapi.web.nhle.com/api/v1"
 
 SKATER_LOG_COLUMNS = [
     "game_id", "game_date_utc", "season", "player_id", "player_name", "team",
@@ -109,7 +110,7 @@ class NhlApiClient:
         self._last_request = 0.0
 
     def get(self, endpoint: str, use_cache: bool = True) -> dict[str, Any]:
-        url = f"{self.base_url}/{endpoint.lstrip('/')}"
+        url = endpoint if str(endpoint).startswith("http") else f"{self.base_url}/{endpoint.lstrip('/')}"
         if use_cache:
             cached = self.cache.get(url)
             if cached is not None:
@@ -148,8 +149,13 @@ class NhlApiClient:
         return self.get(f"standings/{season}")
 
     def fetch_season_game_ids(self, start_date: str, end_date: str) -> list[dict[str, Any]]:
-        """Liste des matchs sur une plage de dates (tolérance aux erreurs réseau)."""
+        """Liste des matchs sur une plage de dates (tolérance aux erreurs réseau).
+
+        L'API ``schedule`` renvoie la **semaine entière** pour chaque date
+        interrogée : les matchs sont donc dédupliqués par ``game_id``.
+        """
         games: list[dict[str, Any]] = []
+        seen: set[Any] = set()
         cur = datetime.fromisoformat(start_date).date()
         end = datetime.fromisoformat(end_date).date()
         while cur <= end:
@@ -160,9 +166,13 @@ class NhlApiClient:
                 continue
             for day in sched.get("gameWeek", []):
                 for g in day.get("games", []):
+                    gid = g.get("id")
+                    if gid is None or gid in seen:
+                        continue
+                    seen.add(gid)
                     games.append(
                         {
-                            "game_id": g.get("id"),
+                            "game_id": gid,
                             "game_date_utc": g.get("startTimeUTC"),
                             "season": g.get("season"),
                             "home_team": (g.get("homeTeam") or {}).get("abbrev"),
@@ -173,43 +183,221 @@ class NhlApiClient:
         return games
 
 
+def _free_text(value: Any) -> str:
+    """Récupère un texte d'un champ qui peut être une chaîne ou {'default': ...}."""
+    if isinstance(value, dict):
+        return str(value.get("default") or "")
+    return str(value or "")
+
+
+def _toi_value(value: Any) -> float | None:
+    """TOI tolérant : 'MM:SS' (API), secondes numériques, ou None."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        if ":" in value:
+            return _to_seconds(value)
+        try:
+            return float(value)
+        except ValueError:
+            return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+_APIWEB_SITUATIONS = ("all", "evenStrength", "powerPlay", "shorthanded")
+
+
+def _situation_blocks(stats: dict[str, Any]) -> list[dict[str, Any]]:
+    """Blocs de stats à sommer : 'all' seul s'il existe, sinon les 3 situations.
+
+    Évite le double comptage quand l'API fournit à la fois le total et le détail.
+    """
+    if isinstance(stats.get("all"), dict):
+        return [stats["all"]]
+    return [
+        stats[k]
+        for k in ("evenStrength", "powerPlay", "shorthanded")
+        if isinstance(stats.get(k), dict)
+    ]
+
+
+def _situation_totals(stats: dict[str, Any]) -> dict[str, float]:
+    """Somme goals/assists/shots sur les blocs de situation (api-web)."""
+    totals = {"goals": 0.0, "assists": 0.0, "shots": 0.0}
+    for s in _situation_blocks(stats):
+        totals["goals"] += float(s.get("goals") or 0)
+        totals["assists"] += float(s.get("assists") or 0)
+        totals["shots"] += float(s.get("shots", s.get("shotsOnGoal")) or 0)
+    return totals
+
+
+def _toi_from_situations(stats: dict[str, Any]) -> float | None:
+    """Somme des TOI par situation si le TOI total n'existe pas (api-web)."""
+    found: float | None = None
+    for s in _situation_blocks(stats):
+        for tk in ("timeOnIce", "toi"):
+            if s.get(tk) is not None:
+                v = _toi_value(s[tk])
+                if v is not None:
+                    found = (found or 0.0) + v
+                break
+    return found
+
+
 def parse_boxscore_to_skater_logs(
     boxscore: dict[str, Any], game_meta: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """Extrait les lignes joueurs d'une boxscore NHL dans le schéma commun.
+    """Extrait les lignes joueurs d'une boxscore **api-web** (schéma 2023+).
 
+    Structure réelle : ``playerByGameStats.{homeTeam,awayTeam}.{forwards,defense,goalies}``,
+    chaque joueur avec ``stats.{evenStrength,powerPlay,shorthanded[,all]}`` et TOI 'MM:SS'.
     Tolérant : toute clé absente prend une valeur par défaut ; ne lève pas si
     l'API change un sous-champ mineur.
     """
     rows: list[dict[str, Any]] = []
+    pbg = boxscore.get("playerByGameStats") or {}
     for side, opp_side in (("homeTeam", "awayTeam"), ("awayTeam", "homeTeam")):
-        team = (boxscore.get(side) or {})
-        opp = (boxscore.get(opp_side) or {})
-        team_abbrev = team.get("abbrev") or game_meta.get("home_team" if side == "homeTeam" else "away_team")
-        opp_abbrev = opp.get("abbrev") or game_meta.get("away_team" if side == "homeTeam" else "home_team")
-        goalies = opp.get("goalies") or []
-        goalie = goalies[0] if goalies else {}
-        goalie_id = goalie.get("id")
-        sv_pct = (goalie.get("stats") or {}).get("savePercentage")
-        shots_against = (goalie.get("stats") or {}).get("shotsAgainst")
-        for player in team.get("players") or []:
+        team_block = pbg.get(side) or {}
+        opp_block = pbg.get(opp_side) or {}
+        team_abbrev = (
+            (boxscore.get(side) or {}).get("abbrev")
+            or game_meta.get("home_team" if side == "homeTeam" else "away_team")
+            or ""
+        )
+        opp_abbrev = (
+            (boxscore.get(opp_side) or {}).get("abbrev")
+            or game_meta.get("away_team" if side == "homeTeam" else "home_team")
+            or ""
+        )
+        # Gardien adverse (le premier de la liste adverse) : SV% et tirs subis
+        opp_goalies = opp_block.get("goalies") or []
+        goalie = opp_goalies[0] if opp_goalies else {}
+        gstats = goalie.get("stats") or {}
+        gall = gstats.get("all") if isinstance(gstats.get("all"), dict) else gstats
+        sv_pct = goalie.get("savePercentage", gall.get("savePercentage"))
+        shots_against = goalie.get("shotsAgainst", gall.get("shotsAgainst"))
+        goalie_id = goalie.get("playerId")
+        for group in ("forwards", "defense", "defence", "defensemen"):
+            players = team_block.get(group)
+            if not isinstance(players, list):
+                continue
+            for player in players:
+                if not isinstance(player, dict):
+                    continue
+                pid = player.get("playerId") or player.get("id")
+                if pid is None:
+                    continue
+                stats = player.get("stats") or {}
+                totals = _situation_totals(stats)
+                goals = int(player.get("goals") or totals["goals"] or 0)
+                assists = int(player.get("assists") or totals["assists"] or 0)
+                shots = int(player.get("shots") or totals["shots"] or 0)
+                toi = (
+                    _toi_value(player.get("timeOnIce") or player.get("toi"))
+                    or _toi_from_situations(stats)
+                    or 0.0
+                )
+                pp_stats = stats.get("powerPlay") if isinstance(stats.get("powerPlay"), dict) else {}
+                pp_toi = (
+                    _toi_value(player.get("powerPlayTimeOnIce"))
+                    or _toi_value(pp_stats.get("timeOnIce") or pp_stats.get("toi"))
+                    or 0.0
+                )
+                fo_won = player.get("faceoffWins", player.get("faceoffsWon")) or 0
+                fo_taken = player.get("faceoffsTaken", player.get("faceoffTaken")) or 0
+                rows.append(
+                    {
+                        "game_id": game_meta.get("game_id"),
+                        "game_date_utc": game_meta.get("game_date_utc"),
+                        "season": game_meta.get("season"),
+                        "player_id": pid,
+                        "player_name": " ".join(
+                            part for part in (
+                                _free_text(player.get("firstName")),
+                                _free_text(player.get("lastName")),
+                            ) if part
+                        ),
+                        "team": team_abbrev,
+                        "opponent": opp_abbrev,
+                        "home_away": "home" if side == "homeTeam" else "away",
+                        "toi_seconds": toi,
+                        "pp_toi_seconds": pp_toi,
+                        "shots": shots,
+                        "shots_on_goal": shots,
+                        "goals": goals,
+                        "assists": assists,
+                        "primary_assists": int(assists > 0),
+                        "points": goals + assists,
+                        "faceoffs_won": int(fo_won),
+                        "faceoffs_lost": int(fo_taken) - int(fo_won),
+                        "opponent_goalie_id": goalie_id,
+                        "opponent_goalie_sv_pct": float(sv_pct) if sv_pct is not None else np.nan,
+                        "opponent_goalie_shots_against": float(shots_against) if shots_against is not None else np.nan,
+                        "line_mate_ids": "",
+                    }
+                )
+    return rows
+
+
+def parse_statsapi_boxscore(
+    boxscore: dict[str, Any], game_meta: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Extrait les lignes joueurs d'une boxscore **statsapi** (schéma historique).
+
+    ``teams.{home,away}.players`` est un dict ``'ID{id}' -> {person, stats}`` avec
+    ``skaterStats.timeOnIce`` en 'MM:SS' et ``powerPlayTimeOnIce``. Source de
+    secours riche (TOI + mises au jeu) si le schéma api-web ne suffit pas.
+    """
+    rows: list[dict[str, Any]] = []
+    teams = boxscore.get("teams") or {}
+    for side, opp_side in (("home", "away"), ("away", "home")):
+        team = teams.get(side) or {}
+        opp = teams.get(opp_side) or {}
+        team_abbrev = (
+            (team.get("team") or {}).get("abbreviation")
+            or (team.get("team") or {}).get("abbrev")
+            or game_meta.get("home_team" if side == "home" else "away_team")
+            or ""
+        )
+        opp_abbrev = (
+            (opp.get("team") or {}).get("abbreviation")
+            or (opp.get("team") or {}).get("abbrev")
+            or game_meta.get("away_team" if side == "home" else "home_team")
+            or ""
+        )
+        players = team.get("players") or {}
+        opp_goalie_stats: dict[str, Any] = {}
+        for opp_player in players.values():
+            gst = (opp_player.get("stats") or {}).get("goalieStats")
+            if gst:
+                opp_goalie_stats = gst
+                break
+        sv_pct = opp_goalie_stats.get("savePercentage")
+        shots_against = opp_goalie_stats.get("shots", opp_goalie_stats.get("shotsAgainst"))
+        for player in players.values():
             stats = player.get("stats") or {}
-            sk = stats.get("skaterStats") or {}
+            sk = stats.get("skaterStats")
             if not sk:
                 continue
-            pid = player.get("id")
+            person = player.get("person") or {}
+            pid = person.get("id")
             goals = int(sk.get("goals") or 0)
             assists = int(sk.get("assists") or 0)
+            fo_taken = int(sk.get("faceoffTaken") or 0)
+            fo_won = int(sk.get("faceOffWins") or 0)
             rows.append(
                 {
                     "game_id": game_meta.get("game_id"),
                     "game_date_utc": game_meta.get("game_date_utc"),
                     "season": game_meta.get("season"),
                     "player_id": pid,
-                    "player_name": player.get("fullName") or "",
+                    "player_name": person.get("fullName") or "",
                     "team": team_abbrev,
                     "opponent": opp_abbrev,
-                    "home_away": "home" if side == "homeTeam" else "away",
+                    "home_away": "home" if side == "home" else "away",
                     "toi_seconds": _to_seconds(sk.get("timeOnIce")),
                     "pp_toi_seconds": _to_seconds(sk.get("powerPlayTimeOnIce")),
                     "shots": int(sk.get("shots") or 0),
@@ -218,9 +406,9 @@ def parse_boxscore_to_skater_logs(
                     "assists": assists,
                     "primary_assists": int(sk.get("primaryAssists") or 0),
                     "points": goals + assists,
-                    "faceoffs_won": int(sk.get("faceOffWins") or 0),
-                    "faceoffs_lost": int(sk.get("faceoffTaken") or 0) - int(sk.get("faceOffWins") or 0),
-                    "opponent_goalie_id": goalie_id,
+                    "faceoffs_won": fo_won,
+                    "faceoffs_lost": fo_taken - fo_won,
+                    "opponent_goalie_id": None,
                     "opponent_goalie_sv_pct": float(sv_pct) if sv_pct is not None else np.nan,
                     "opponent_goalie_shots_against": float(shots_against) if shots_against is not None else np.nan,
                     "line_mate_ids": "",
@@ -345,11 +533,37 @@ def run_ingest(
         if max_games:
             meta = meta[:max_games]
         game_rows, log_rows = [], []
+        source_counts = {"statsapi": 0, "apiweb": 0, "none": 0}
+        statsapi_failures = 0
+        statsapi_enabled = nhl.get("use_statsapi_fallback", True)
         for m in meta:
             try:
                 box = client.get_boxscore(m["game_id"])
             except RuntimeError:
+                source_counts["none"] += 1
                 continue
+            # Source primaire : api-web (déjà en cache si déjà consulté).
+            logs = parse_boxscore_to_skater_logs(box, m)
+            source = "apiweb" if logs else "none"
+            # Source de secours : statsapi (TOI 'MM:SS', mises au jeu) si
+            # l'api-web ne fournit pas les joueurs. Disjoncteur après 3
+            # échecs consécutifs (host indisponible) pour ne pas ralentir.
+            if not logs and statsapi_enabled and statsapi_failures < 3:
+                try:
+                    stats_box = client.get(f"{STATSAPI_BASE_URL}/game/{m['game_id']}/boxscore")
+                    statsapi_failures = 0
+                except RuntimeError:
+                    statsapi_failures += 1
+                    stats_box = None
+                if stats_box is not None:
+                    stats_logs = parse_statsapi_boxscore(stats_box, m)
+                    if stats_logs:
+                        logs = stats_logs
+                        source = "statsapi"
+            if logs:
+                source_counts[source] += 1
+            else:
+                source_counts["none"] += 1
             game_rows.append(
                 {
                     **m,
@@ -358,7 +572,7 @@ def run_ingest(
                     "venue": (box.get("homeTeam") or {}).get("abbrev"),
                 }
             )
-            log_rows.extend(parse_boxscore_to_skater_logs(box, m))
+            log_rows.extend(logs)
         games_df = pd.DataFrame(game_rows)
         logs_df = pd.DataFrame(log_rows, columns=SKATER_LOG_COLUMNS)
 
@@ -369,5 +583,7 @@ def run_ingest(
         "mode": "dry-run" if dry_run else "live",
         "games": len(games_df),
         "skater_rows": len(logs_df),
+        "games_with_skaters": source_counts["statsapi"] + source_counts["apiweb"] if not dry_run else None,
+        "parse_sources": source_counts if not dry_run else None,
         "files": [str(p) for p in game_files + log_files],
     }

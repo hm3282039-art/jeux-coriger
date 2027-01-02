@@ -1,0 +1,6 @@
+event_id,sport,league,start_time_utc,market_type,selection,player_name,line,odds_decimal,scraped_at_utc
+E1,nhl,NHL,2027-01-03T00:00:00+00:00,player_points,Over 0.5 Points,Connor McDavid,0.5,1.72,2027-01-02T12:00:00+00:00
+E2,nhl,NHL,2027-01-03T01:00:00+00:00,player_goals,Over 0.5 Goals,Auston Matthews,0.5,2.35,2027-01-02T12:00:00+00:00
+F1,football,Ligue 1,2027-01-03T20:00:00+00:00,1x2,Home,,,2.10,2027-01-02T12:00:00+00:00
+F1,football,Ligue 1,2027-01-03T20:00:00+00:00,1x2,Draw,,,3.35,2027-01-02T12:00:00+00:00
+F1,football,Ligue 1,2027-01-03T20:00:00+00:00,1x2,Away,,,3.50,2027-01-02T12:00:00+00:00

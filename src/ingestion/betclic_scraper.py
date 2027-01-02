@@ -177,6 +177,36 @@ class BetclicPublicScraper:
             raise ScraperBlockedError("Protection anti-bot détectée : utiliser le fallback manuel CSV/JSON")
         return resp.text
 
+    def fetch_page_dynamic(self, path: str = "/", wait_seconds: float = 8.0) -> str:
+        """Récupère le HTML **rendu** via Playwright/Chromium (pages JS type SPA).
+
+        Betclic charge ses cotes en JavaScript : une simple requête HTTP ne
+        contient pas les cartes de marchés. Ce rendu navigateur reste un usage
+        public et passif (aucun contournement actif de protections).
+        """
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as exc:
+            raise ScraperBlockedError(
+                "Playwright non installé : lancer `.venv\\Scripts\\python -m playwright install chromium` "
+                "(Windows) ou `.venv/bin/playwright install chromium` (Linux/macOS), "
+                "puis réessayer — ou fournir --manual-file."
+            ) from exc
+        url = f"{self.base_url}/{path.lstrip('/')}"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(user_agent=self.session.headers.get("User-Agent"))
+                page.goto(url, timeout=max(self.timeout, 20) * 1000, wait_until="domcontentloaded")
+                first_odds_selector = self.selectors["odds"].split(",")[0].strip()
+                try:
+                    page.wait_for_selector(first_odds_selector, timeout=wait_seconds * 1000)
+                except Exception:
+                    pass  # sélecteur absent : on exporte le HTML rendu quand même
+                return page.content()
+            finally:
+                browser.close()
+
     def parse_markets(self, html: str, scraped_at: str | None = None) -> list[dict[str, Any]]:
         """Parse les cartes d'événements ; retourne [] si le DOM a changé.
 
@@ -258,6 +288,11 @@ def timedelta_hours(h: int):
     from datetime import timedelta
 
     return timedelta(hours=h + 1)
+
+
+def LOG_SCRAPE(message: str) -> None:
+    """Log simple pour le fallback de scraping."""
+    print(f"[betclic] {message}")
 
 
 MATCH_LEVEL_MARKETS = {"1x2", "double_chance", "over_under", "btts"}
@@ -348,14 +383,25 @@ def run_ingest(
             rate_limit_per_sec=http.get("betclic_rate_limit_per_sec", 1.0),
             user_agent=http.get("user_agent", "QuantResearchBot/0.1"),
         )
+        # 1) Requête HTTP simple (peut suffire si le DOM est statique)
         html = scraper.fetch_page(page_path)
         records = scraper.parse_markets(html)
+        source = "public-scrape"
+        # 2) Fallback navigateur (site JS/SPA) : Playwright rend le HTML complet
+        if not records:
+            LOG_SCRAPE("HTTP simple sans marchés : nouveau essai via navigateur (Playwright)…")
+            html_dynamic = scraper.fetch_page_dynamic(page_path)
+            records = scraper.parse_markets(html_dynamic)
+            source = "public-scrape-dynamic"
         if not records:
             raise ScraperBlockedError(
-                "Aucun marché extrait (DOM modifié ou protections) : fournir --manual-file"
+                "Aucun marché extrait (DOM modifié ou protections). Deux options : "
+                "(a) utiliser le modèle manuel — copier data/manual_betclic/template.csv vers "
+                "data/manual_betclic/export.csv, y coller de VRAIES cotes, puis relancer avec "
+                "--manual-file data/manual_betclic/export.csv ; "
+                "(b) vérifier l'installation Playwright : python -m playwright install chromium."
             )
         markets = normalize_market_records(records)
-        source = "public-scrape"
 
     matched = apply_matching(markets, reference_names=reference_names, min_confidence=min_conf)
     date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")

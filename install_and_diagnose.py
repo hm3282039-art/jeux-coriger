@@ -51,6 +51,7 @@ ML_PACKAGES = ["xgboost", "lightgbm", "catboost", "sklearn"]
 
 CHECKS = [
     ("API NHL (api-web.nhle.com)", "https://api-web.nhle.com/v1/schedule/2026-01-02"),
+    ("Secours NHL (statsapi.web.nhl.com)", "https://statsapi.web.nhl.com/api/v1/teams"),
     ("Pages publiques Betclic", "https://www.betclic.fr/"),
 ]
 
