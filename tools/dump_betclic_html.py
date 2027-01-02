@@ -50,6 +50,70 @@ PROBES = [
 
 KEYWORDS = ("odd", "price", "quote", "card", "bet", "outcome", "selection", "market", "event")
 
+SUGGESTED_PATHS = [
+    "/", "/hockey-glace-s3", "/basketball-s4", "/football-s1",
+]
+
+
+def describe_tag(el) -> str:
+    cls = ".".join(el.get("class") or [])
+    return f"{el.name}{'.' + cls if cls else ''}"
+
+
+def ancestry_report(soup, limit: int = 6) -> None:
+    """Pour les premières cotes trouvées : chaîne d'ancêtres + attributs data-*."""
+    odds_els = []
+    for probe in ("[data-testid='odds']", "[class*='odd']", "[class*='Odds']"):
+        odds_els = soup.select(probe)
+        if odds_els:
+            print(f"\n=== ASCENDANCE DES COTES (sonde {probe}, {len(odds_els)} éléments) ===")
+            break
+    if not odds_els:
+        print("\n=== ASCENDANCE : aucun élément de cote trouvé ===")
+        return
+    for el in odds_els[:limit]:
+        chain = []
+        attrs_found: dict[str, str] = {}
+        for anc in el.parents:
+            if not hasattr(anc, "attrs") or anc.name in ("[document]", "html"):
+                continue
+            chain.append(describe_tag(anc))
+            for key, val in (anc.attrs or {}).items():
+                k = str(key).lower()
+                if k.startswith("data-") and k not in attrs_found:
+                    attrs_found[k] = (
+                        " ".join(map(str, val)) if isinstance(val, list) else str(val)
+                    )[:60]
+        chain_str = " > ".join(reversed(chain[:5]))
+        print(f"  cote {el.get_text(' ', strip=True)!r:12s} : {chain_str[:130]}")
+        for k, v in list(attrs_found.items())[:8]:
+            print(f"      {k} = {v}")
+    print()
+
+
+def next_data_report(soup, html: str) -> None:
+    """Détecte l'état JSON Next.js (source de données la plus fiable si présente)."""
+    tag = soup.find("script", id="__NEXT_DATA__")
+    print("=== JSON EMBARQUÉ (__NEXT_DATA__) ===")
+    if tag is None:
+        import re
+
+        n_odds = len(re.findall(r'"odds"\s*:', html))
+        n_price = len(re.findall(r'"price"\s*:', html))
+        print(f"  absent du HTML | occurrences de \"odds\": {n_odds} | de \"price\": {n_price}")
+        return
+    import json
+
+    try:
+        data = json.loads(tag.string or "{}")
+        props = (data.get("props") or {}).get("pageProps") or {}
+        print(f"  PRÉSENT | clés top-level : {sorted(data.keys())}")
+        print(f"  pageProps : {sorted(props.keys())[:15]}")
+        print("  -> un extracteur JSON dédié est préférable aux sélecteurs CSS.")
+    except Exception as exc:  # noqa: BLE001 - diagnostic
+        print(f"  présent mais non parsable : {exc}")
+    print()
+
 
 def analyze(html: str, label: str) -> None:
     """Affiche un résumé compact des sélecteurs candidats pour ce HTML."""
@@ -88,6 +152,15 @@ def analyze(html: str, label: str) -> None:
         print(f"  {probe:38s} -> {n}{mark}")
     current = {k: len(soup.select(v)) for k, v in DEFAULT_SELECTORS.items()}
     print(f"Sélecteurs actuels (DEFAULT_SELECTORS) : {current}")
+    ancestry_report(soup)
+    next_data_report(soup, html)
+    # Aperçu des valeurs de cotes pour vérifier qu'elles sont bien numériques
+    odds_texts = []
+    for probe in ("[class*='odd']", "[class*='Odds']", "[data-testid*='odd']"):
+        odds_texts = [el.get_text(" ", strip=True) for el in soup.select(probe)][:10]
+        if odds_texts:
+            break
+    print(f"Échantillon de textes de cotes : {odds_texts}")
 
 
 def main() -> int:
@@ -123,8 +196,12 @@ def main() -> int:
         LOG_SCRAPE("Rien à analyser : vérifier la connexion ou le chemin --path.")
         return 1
     print(
-        "\n=> Copie-colle le résumé ci-dessus (les listes Top 20 + compteurs) dans la conversation."
+        "\n=> Copie-colle le résumé ci-dessus (Top 20 + compteurs + ASCENDANCE + JSON) "
+        "dans la conversation."
     )
+    print("=> Pages sportives à essayer si la page d'accueil est un portail :")
+    for p in SUGGESTED_PATHS[1:]:
+        print(f"     .\\.venv\\Scripts\\python tools/dump_betclic_html.py --path {p}")
     return 0
 
 

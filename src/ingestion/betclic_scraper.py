@@ -219,20 +219,31 @@ class BetclicPublicScraper:
                 browser.close()
 
     def parse_markets(self, html: str, scraped_at: str | None = None) -> list[dict[str, Any]]:
-        """Parse les cartes d'événements ; retourne [] si le DOM a changé.
+        """Parse les marchés ; retourne [] si aucun schéma connu ne correspond.
 
-        Les sélecteurs sont externisés dans ``self.selectors`` : en cas de changement
-        de DOM, adapter la configuration ou basculer sur l'import manuel.
+        Deux stratégies, dans l'ordre :
+        1. **Par cartes** : itère les cartes d'événements (top-down).
+        2. **Bottom-up** : part des éléments de cote et remonte vers le
+           conteneur porteur de métadonnées (data-event-id + date).
+
+        Les sélecteurs sont externisés dans ``self.selectors`` ; le script
+        ``tools/dump_betclic_html.py`` identifie les bons en cas d'échec.
         """
         try:
             from bs4 import BeautifulSoup
         except ImportError as exc:
             raise ScraperBlockedError("beautifulsoup4 requis pour le parsing HTML") from exc
         soup = BeautifulSoup(html, "html.parser")
-        cards = soup.select(self.selectors["event_card"])
         now = scraped_at or datetime.now(timezone.utc).isoformat()
+        records = self._parse_by_event_cards(soup, now)
+        if not records:
+            records = self._parse_from_odds_upward(soup, now)
+        return records
+
+    def _parse_by_event_cards(self, soup: Any, now: str) -> list[dict[str, Any]]:
+        """Stratégie top-down : cartes d'événements contenant sélections + cotes."""
         records: list[dict[str, Any]] = []
-        for card in cards:
+        for card in soup.select(self.selectors["event_card"]):
             event_id = card.get("data-event-id") or card.get("id") or ""
             league = card.get("data-league") or card.get("data-competition") or ""
             sport = card.get("data-sport") or "other"
@@ -260,6 +271,63 @@ class BetclicPublicScraper:
                         "scraped_at_utc": now,
                     }
                 )
+        return records
+
+    def _parse_from_odds_upward(self, soup: Any, now: str) -> list[dict[str, Any]]:
+        """Stratégie bottom-up : cotes d'abord, métadonnées par remontée du DOM.
+
+        Conservatrice (règle d'or) : une cote sans identifiant d'événement ET
+        de date valides dans ses ancêtres est **ignorée** — jamais devinée.
+        """
+        records: list[dict[str, Any]] = []
+        for odds_el in soup.select(self.selectors["odds"]):
+            raw = odds_el.get_text(" ", strip=True).replace(",", ".").strip()
+            try:
+                odds_value = float(raw)
+            except ValueError:
+                continue
+            if not 1.01 <= odds_value <= 101.0:
+                continue
+            meta: dict[str, str] = {}
+            label = ""
+            for anc in odds_el.parents:
+                if not hasattr(anc, "attrs"):
+                    break
+                for key, val in (anc.attrs or {}).items():
+                    k = str(key).lower()
+                    if k.startswith("data-") and k not in meta:
+                        meta[k] = " ".join(map(str, val)) if isinstance(val, list) else str(val)
+                if not label:
+                    txt = anc.get_text(" ", strip=True)
+                    if txt and len(txt) > len(raw):
+                        # libellé = texte de l'ancêtre sans la valeur de cote
+                        label = " ".join(txt.replace(raw, " ").split())[:120]
+                if meta.get("data-event-id") and meta.get("data-start-time"):
+                    break
+                if len(meta) >= 8:
+                    break
+            start = meta.get("data-start-time") or meta.get("datetime") or meta.get("data-date")
+            event_id = meta.get("data-event-id") or meta.get("data-id")
+            if not start or not event_id:
+                continue  # métadonnées incomplètes -> exclusion (pas de devinette)
+            try:
+                pd.to_datetime(start, utc=True, errors="raise")
+            except Exception:
+                continue
+            records.append(
+                {
+                    "event_id": str(event_id),
+                    "sport": meta.get("data-sport") or "other",
+                    "league": meta.get("data-league") or meta.get("data-competition") or "",
+                    "start_time_utc": start,
+                    "market_type": meta.get("data-market-type") or "unknown",
+                    "selection": meta.get("data-selection") or label or "",
+                    "player_name": meta.get("data-player") or "",
+                    "line": meta.get("data-line") or "",
+                    "odds_decimal": odds_value,
+                    "scraped_at_utc": now,
+                }
+            )
         return records
 
 
