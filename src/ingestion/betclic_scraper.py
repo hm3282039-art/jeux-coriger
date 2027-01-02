@@ -34,10 +34,21 @@ MARKET_COLUMNS = [
 ]
 
 # Sélecteurs CSS isolés : faciles à mettre à jour si le DOM public change.
+# Variantes larges (data-testid* / class*=) pour survivre aux renommages mineurs ;
+# le script tools/dump_betclic_html.py identifie les bons sélecteurs en cas d'échec.
 DEFAULT_SELECTORS = {
-    "event_card": "[data-testid='event-card'], .event-card, .bet-event",
-    "selection": "[data-testid='selection'], .selection, .outcome",
-    "odds": "[data-testid='odds'], .odds, .price",
+    "event_card": (
+        "[data-testid='event-card'], [data-testid*='event-card'], [data-testid*='eventCard'], "
+        "[data-testid*='event'], .event-card, .bet-event, [class*='eventCard'], [class*='event-card']"
+    ),
+    "selection": (
+        "[data-testid='selection'], [data-testid*='selection'], .selection, .outcome, "
+        "[data-testid*='outcome'], [class*='outcome'], [class*='selection'], [class*='market']"
+    ),
+    "odds": (
+        "[data-testid='odds'], [data-testid*='odd'], .odds, .price, "
+        "[class*='odd'], [class*='Odds'], [class*='price'], [class*='quote']"
+    ),
 }
 
 
