@@ -260,7 +260,12 @@ def run_backtest(cfg: dict, dry_run: bool = False, n_estimators: int = 200) -> d
         ("nhl", cfg.get("models", {}).get("nhl_targets", [])),
         ("football", cfg.get("models", {}).get("football_targets", [])),
     ):
-        tables = load_feature_tables(sport, cfg, dry_run=dry_run)
+        try:
+            tables = load_feature_tables(sport, cfg, dry_run=dry_run)
+        except FileNotFoundError:
+            # Sport non ingéré (cache absent) : marché ignoré du backtest.
+            detail[f"{sport}"] = {"error": "cache absent : lancer `ingest --sport ...` d'abord"}
+            continue
         ready = tables["ready"].copy()
         ready["game_date_utc"] = pd.to_datetime(ready["game_date_utc"], utc=True, errors="coerce")
         ready = ready.sort_values("game_date_utc", kind="mergesort").reset_index(drop=True)

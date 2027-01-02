@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.backtest.walk_forward import run_backtest, simulate_book_odds
 from src.models.predict_value import run_predict
@@ -131,6 +132,42 @@ def test_run_predict_dry_run_export_and_unmatched(tmp_path):
     # Probabilités calibrées dans (0, 1) pour les marchés appariés.
     matched = preds[preds["match_status"] == "MATCHED"]
     assert matched["p_calibrated"].dropna().between(0, 1).all()
+
+
+def test_run_train_skips_missing_cache(tmp_path):
+    """Sans cache live, train ne plante pas : il marque le sport en erreur."""
+    from src.models.train_ensemble import run_train
+
+    cfg = _cfg(tmp_path)
+    cfg["models"]["nhl_targets"] = ["points_1plus"]
+    cfg["models"]["football_targets"] = ["home_win"]
+    res = run_train(cfg, dry_run=False)
+    assert "error" in res["targets"]["nhl"]
+    assert "error" in res["targets"]["football"]
+
+
+def test_run_backtest_missing_cache_writes_empty_report(tmp_path):
+    cfg = _cfg(tmp_path)
+    res = run_backtest(cfg, dry_run=False)
+    assert (tmp_path / "reports" / "backtest_summary.md").exists()
+    assert res["results"] == []
+
+
+def test_run_predict_live_requires_nhl_cache(tmp_path):
+    """Sans cache NHL en mode live : erreur claire (pas de traceback pandas)."""
+    cfg = _cfg(tmp_path)
+    cache = tmp_path / "cache" / "betclic"
+    cache.mkdir(parents=True)
+    pd.DataFrame(
+        {
+            "event_id": ["E1"], "sport": ["nhl"], "league": ["NHL"],
+            "start_time_utc": ["2027-01-02T20:00:00+00:00"], "market_type": ["player_points"],
+            "selection": ["Over 0.5"], "player_name": ["Connor McDavid"], "line": ["0.5"],
+            "odds_decimal": [1.9], "scraped_at_utc": ["2027-01-02T10:00:00+00:00"],
+        }
+    ).to_csv(cache / "betclic_markets_2027-01-02.csv", index=False)
+    with pytest.raises(FileNotFoundError, match="Cache NHL absent"):
+        run_predict(cfg, date="2027-01-02", dry_run=False, n_estimators=10)
 
 
 def test_run_predict_football_1x2_probs_sum_to_one(tmp_path):
