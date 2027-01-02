@@ -78,11 +78,39 @@ def check_system() -> dict:
         du = psutil.disk_usage(str(ROOT))
         info.update(ram_total=vm.total, ram_available=vm.available, disk_free=du.free)
     except ImportError:
-        info["ram_total"] = _read_meminfo("MemTotal")
-        info["ram_available"] = _read_meminfo("MemAvailable")
+        info["ram_total"], info["ram_available"] = _read_ram_native()
         st = shutil.disk_usage(ROOT)
         info["disk_free"] = st.free
     return info
+
+
+def _read_ram_native() -> tuple[int | None, int | None]:
+    """RAM via les mécanismes natifs (Windows ctypes, /proc/meminfo)."""
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            class _MemStatus(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            stat = _MemStatus()
+            stat.dwLength = ctypes.sizeof(_MemStatus)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                return int(stat.ullTotalPhys), int(stat.ullAvailPhys)
+        except Exception:  # noqa: BLE001 - diagnostic best-effort
+            pass
+        return None, None
+    return _read_meminfo("MemTotal"), _read_meminfo("MemAvailable")
 
 
 def _read_meminfo(key: str) -> int | None:
