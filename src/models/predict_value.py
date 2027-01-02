@@ -443,10 +443,16 @@ def run_predict(cfg: dict, date: str | None = None, dry_run: bool = False, n_est
                 if model_file.exists():
                     bundle = load_model(model_file)
                     model = bundle["model"]
+                    # Borne anti-fuite : heure du match si connue, sinon heure de
+                    # scrape (le scrape précède le match) — jamais le futur.
+                    ref_time = pd.to_datetime(r.start_time_utc, utc=True, errors="coerce")
+                    if pd.isna(ref_time):
+                        ref_time = pd.to_datetime(getattr(r, "scraped_at_utc", None), utc=True, errors="coerce")
+                    if pd.isna(ref_time):
+                        ref_time = pd.Timestamp.utcnow().tz_convert("UTC")
                     hist = ready[
                         (ready["player_name"].astype(str) == str(r.matched_name))
-                        & (pd.to_datetime(ready["game_date_utc"], utc=True)
-                           < pd.to_datetime(r.start_time_utc, utc=True))
+                        & (pd.to_datetime(ready["game_date_utc"], utc=True) < ref_time)
                     ]
                     if not hist.empty:
                         latest = hist.sort_values("game_date_utc", kind="mergesort").iloc[[-1]]

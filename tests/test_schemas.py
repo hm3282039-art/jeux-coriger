@@ -34,8 +34,10 @@ def test_normalize_market_records_validates_odds_and_dates():
     assert str(df["start_time_utc"].iloc[0].tz) == "UTC"
     with pytest.raises(ValueError):
         normalize_market_records([{**base, "odds_decimal": 1.0}])
-    with pytest.raises(ValueError):
-        normalize_market_records([{**base, "start_time_utc": "pas-une-date"}])
+    # Date absente ou invalide : tolérée en NaT (jamais inventée) — le marché
+    # reste ingesté mais predict la borne à l'heure de scrape.
+    df_nat = normalize_market_records([{**base, "start_time_utc": "pas-une-date"}])
+    assert pd.isna(df_nat["start_time_utc"].iloc[0])
     with pytest.raises(ValueError):
         normalize_market_records([{"event_id": "E1"}])
 

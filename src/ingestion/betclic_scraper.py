@@ -34,12 +34,13 @@ MARKET_COLUMNS = [
 ]
 
 # Sélecteurs CSS isolés : faciles à mettre à jour si le DOM public change.
-# Variantes larges (data-testid* / class*=) pour survivre aux renommages mineurs ;
-# le script tools/dump_betclic_html.py identifie les bons sélecteurs en cas d'échec.
+# Structure réelle observée (diagnostic 2027-01) : a.cardEvent[data-qa=event-card]
+# portant data-match-id, cotes dans div.market_odds > bc-button-wrapper > .oddValue
+# avec le libellé collé à la valeur ('Arsenal 1,14', 'Nul 7,00').
 DEFAULT_SELECTORS = {
     "event_card": (
-        "[data-testid='event-card'], [data-testid*='event-card'], [data-testid*='eventCard'], "
-        "[data-testid*='event'], .event-card, .bet-event, [class*='eventCard'], [class*='event-card']"
+        "[data-qa='event-card'], a.cardEvent, [data-testid='event-card'], "
+        "[data-testid*='event'], .event-card, .bet-event, [class*='eventCard']"
     ),
     "selection": (
         "[data-testid='selection'], [data-testid*='selection'], .selection, .outcome, "
@@ -50,6 +51,47 @@ DEFAULT_SELECTORS = {
         "[class*='odd'], [class*='Odds'], [class*='price'], [class*='quote']"
     ),
 }
+
+# 'Arsenal 1,14' -> label='Arsenal', valeur=1,14 ; tolère l'espace insécable.
+_ODDS_TEXT_RE = re.compile(r"^(?P<label>.+?)[\s\u00a0]+(?P<value>\d{1,3}(?:[,.]\d{1,2})?)$")
+
+# Attributs porteurs d'identité / de date, par priorité.
+_EVENT_ID_ATTRS = ("data-event-id", "data-match-id", "data-eventid")
+_START_ATTRS = ("data-start-time", "data-datetime", "data-date")
+
+# Libellés de marchés Betclic -> market_type du schéma commun.
+_MARKET_LABEL_MAP = {
+    "1n2": "1x2",
+    "1x2": "1x2",
+    "double chance": "double_chance",
+    "plusmoins": "over_under",
+    "overunder": "over_under",
+    "les deux equipes marquent": "btts",
+    "btts": "btts",
+}
+
+
+def _parse_selection_and_odds(text: str) -> tuple[str, float] | None:
+    """Extrait ``(libellé, cote)`` d'un texte du type 'Arsenal 1,14' ou 'Nul 7,00'."""
+    t = " ".join(str(text).replace("\xa0", " ").split())
+    m = _ODDS_TEXT_RE.match(t)
+    if not m:
+        return None
+    try:
+        odds = float(m.group("value").replace(",", "."))
+    except ValueError:
+        return None
+    label = m.group("label").strip()
+    if not 1.01 <= odds <= 101.0 or not label:
+        return None
+    return label, odds
+
+
+def _map_market_label(label: str) -> str:
+    """Traduit un libellé de marché Betclic en market_type du schéma commun."""
+    if not label:
+        return ""
+    return _MARKET_LABEL_MAP.get(normalize_name(label), "")
 
 
 class ScraperBlockedError(RuntimeError):
@@ -125,8 +167,10 @@ def normalize_market_records(records: list[dict[str, Any]]) -> pd.DataFrame:
     if out["odds_decimal"].isna().any() or (out["odds_decimal"] <= 1.0).any():
         raise ValueError("Cote décimale invalide (<= 1 ou non numérique)")
     out["start_time_utc"] = pd.to_datetime(out["start_time_utc"], utc=True, errors="coerce")
-    if out["start_time_utc"].isna().any():
-        raise ValueError("start_time_utc invalide (ISO-8601 UTC attendu)")
+    # Date manquante tolérée (NaT) : le DOM Betclic n'expose pas toujours
+    # l'heure de début. Jamais inventée — en aval, predict utilise l'heure de
+    # scrape comme borne anti-fuite et les marchés non reliables restent
+    # UNMATCHED (exclu de toute mise).
     out["scraped_at_utc"] = pd.to_datetime(out["scraped_at_utc"], utc=True, errors="raise")
     out["player_name"] = out["player_name"].fillna("")
     out["line"] = out["line"].fillna("")
@@ -221,13 +265,20 @@ class BetclicPublicScraper:
     def parse_markets(self, html: str, scraped_at: str | None = None) -> list[dict[str, Any]]:
         """Parse les marchés ; retourne [] si aucun schéma connu ne correspond.
 
-        Deux stratégies, dans l'ordre :
-        1. **Par cartes** : itère les cartes d'événements (top-down).
-        2. **Bottom-up** : part des éléments de cote et remonte vers le
-           conteneur porteur de métadonnées (data-event-id + date).
+        Stratégie **bottom-up** : partir des éléments de cote (feuilles) et
+        remonter le DOM pour collecter les métadonnées fiables :
+        - identité de l'événement : ``data-event-id`` / ``data-match-id`` /
+          ``data-eventid`` (ou ``mms<id>`` dans un ``href`` d'ancêtre) ;
+        - date : attributs ``data-start-time``/``data-datetime``/``data-date``,
+          sinon un ``<time datetime=...>`` dans le conteneur de l'événement ;
+          si aucune date fiable -> ``start_time_utc`` vide (NaT), **jamais
+          inventée** (predict utilisera l'heure de scrape comme borne) ;
+        - libellé du marché le plus proche (classe contenant 'market') traduit
+          en ``market_type`` du schéma commun ('1N2' -> '1x2', etc.).
 
-        Les sélecteurs sont externisés dans ``self.selectors`` ; le script
-        ``tools/dump_betclic_html.py`` identifie les bons en cas d'échec.
+        Règle d'or : une cote sans identifiant d'événement fiable est ignorée.
+        Les sélecteurs sont externisés ; ``tools/dump_betclic_html.py`` aide à
+        les adapter si le DOM change encore.
         """
         try:
             from bs4 import BeautifulSoup
@@ -235,93 +286,98 @@ class BetclicPublicScraper:
             raise ScraperBlockedError("beautifulsoup4 requis pour le parsing HTML") from exc
         soup = BeautifulSoup(html, "html.parser")
         now = scraped_at or datetime.now(timezone.utc).isoformat()
-        records = self._parse_by_event_cards(soup, now)
-        if not records:
-            records = self._parse_from_odds_upward(soup, now)
-        return records
-
-    def _parse_by_event_cards(self, soup: Any, now: str) -> list[dict[str, Any]]:
-        """Stratégie top-down : cartes d'événements contenant sélections + cotes."""
-        records: list[dict[str, Any]] = []
-        for card in soup.select(self.selectors["event_card"]):
-            event_id = card.get("data-event-id") or card.get("id") or ""
-            league = card.get("data-league") or card.get("data-competition") or ""
-            sport = card.get("data-sport") or "other"
-            start = card.get("data-start-time") or ""
-            for sel in card.select(self.selectors["selection"]):
-                odds_el = sel.select_one(self.selectors["odds"])
-                if odds_el is None:
-                    continue
-                try:
-                    odds = float(odds_el.get_text(strip=True).replace(",", "."))
-                except ValueError:
-                    continue
-                label = sel.get("data-selection") or sel.get_text(" ", strip=True)
-                records.append(
-                    {
-                        "event_id": event_id,
-                        "sport": sport,
-                        "league": league,
-                        "start_time_utc": start,
-                        "market_type": card.get("data-market-type") or "1x2",
-                        "selection": label,
-                        "player_name": sel.get("data-player") or "",
-                        "line": sel.get("data-line") or "",
-                        "odds_decimal": odds,
-                        "scraped_at_utc": now,
-                    }
-                )
-        return records
+        return self._parse_from_odds_upward(soup, now)
 
     def _parse_from_odds_upward(self, soup: Any, now: str) -> list[dict[str, Any]]:
-        """Stratégie bottom-up : cotes d'abord, métadonnées par remontée du DOM.
-
-        Conservatrice (règle d'or) : une cote sans identifiant d'événement ET
-        de date valides dans ses ancêtres est **ignorée** — jamais devinée.
-        """
+        """Collecte les cotes feuilles puis remonte vers leurs métadonnées."""
         records: list[dict[str, Any]] = []
-        for odds_el in soup.select(self.selectors["odds"]):
-            raw = odds_el.get_text(" ", strip=True).replace(",", ".").strip()
-            try:
-                odds_value = float(raw)
-            except ValueError:
-                continue
-            if not 1.01 <= odds_value <= 101.0:
-                continue
+        odds_els = soup.select(self.selectors["odds"])
+        # Feuilles uniquement : les conteneurs (div.market_odds, wrappers) dont
+        # les descendants portent eux-mêmes des cotes ne sont pas des cotes.
+        leaves = [el for el in odds_els if not el.select(self.selectors["odds"])]
+        for leaf in leaves:
+            raw = leaf.get_text(" ", strip=True)
+            parsed = _parse_selection_and_odds(raw)
+            if parsed:
+                label, odds_value = parsed
+            else:
+                # Feuille = nombre seul ('2.10') : le libellé viendra des ancêtres.
+                try:
+                    odds_value = float(raw.replace(",", ".").strip())
+                except ValueError:
+                    continue
+                if not 1.01 <= odds_value <= 101.0:
+                    continue
+                label = ""
             meta: dict[str, str] = {}
-            label = ""
-            for anc in odds_el.parents:
+            container: Any = None
+            market_label = ""
+            label_fallback = ""
+            for anc in leaf.parents:
                 if not hasattr(anc, "attrs"):
                     break
-                for key, val in (anc.attrs or {}).items():
+                if getattr(anc, "name", None) in ("[document]", "html", "body", None):
+                    break
+                attrs = anc.attrs or {}
+                for key, val in attrs.items():
                     k = str(key).lower()
                     if k.startswith("data-") and k not in meta:
                         meta[k] = " ".join(map(str, val)) if isinstance(val, list) else str(val)
-                if not label:
+                href = attrs.get("href")
+                if href and "data-match-id" not in meta:
+                    m_href = re.search(r"mms(\d{6,})", str(href))
+                    if m_href:
+                        meta["data-match-id"] = m_href.group(1)
+                if container is None and any(k in meta for k in _EVENT_ID_ATTRS):
+                    container = anc
+                if not market_label:
+                    tokens = normalize_name(
+                        " ".join((anc.get("class") or []) + [str(anc.name or "")])
+                    )
+                    if "market" in tokens:
+                        for child in anc.find_all(True, recursive=False) or []:
+                            txt = child.get_text(" ", strip=True)
+                            if txt and len(txt) <= 40 and not _parse_selection_and_odds(txt):
+                                market_label = txt
+                                break
+                if not label and not meta.get("data-selection") and not label_fallback:
                     txt = anc.get_text(" ", strip=True)
                     if txt and len(txt) > len(raw):
-                        # libellé = texte de l'ancêtre sans la valeur de cote
-                        label = " ".join(txt.replace(raw, " ").split())[:120]
-                if meta.get("data-event-id") and meta.get("data-start-time"):
-                    break
-                if len(meta) >= 8:
-                    break
-            start = meta.get("data-start-time") or meta.get("datetime") or meta.get("data-date")
-            event_id = meta.get("data-event-id") or meta.get("data-id")
-            if not start or not event_id:
-                continue  # métadonnées incomplètes -> exclusion (pas de devinette)
-            try:
-                pd.to_datetime(start, utc=True, errors="raise")
-            except Exception:
-                continue
+                        label_fallback = " ".join(txt.replace(raw, " ").split())[:120]
+            event_id = next((meta[k] for k in _EVENT_ID_ATTRS if meta.get(k)), None)
+            if not event_id:
+                continue  # sans identité d'événement fiable : exclusion, jamais deviné
+            start = next((meta[k] for k in _START_ATTRS if meta.get(k)), "")
+            if not start and container is not None:
+                time_el = container.find("time")
+                if time_el is not None and time_el.get("datetime"):
+                    start = str(time_el["datetime"])
+            if start:
+                try:
+                    pd.to_datetime(start, utc=True, errors="raise")
+                except Exception:
+                    start = ""
+            sport = meta.get("data-sport") or ""
+            if not sport:
+                for anc in leaf.parents:
+                    if not hasattr(anc, "attrs"):
+                        break
+                    href = (anc.attrs or {}).get("href")
+                    if href:
+                        m_sport = re.search(r"/([a-z\-]+?)-s\d", str(href))
+                        if m_sport:
+                            prefix = m_sport.group(1)
+                            sport = "nhl" if "hockey" in prefix else prefix.split("-")[0]
+                            break
+            market_type = meta.get("data-market-type") or _map_market_label(market_label) or "unknown"
             records.append(
                 {
                     "event_id": str(event_id),
-                    "sport": meta.get("data-sport") or "other",
+                    "sport": sport or "other",
                     "league": meta.get("data-league") or meta.get("data-competition") or "",
                     "start_time_utc": start,
-                    "market_type": meta.get("data-market-type") or "unknown",
-                    "selection": meta.get("data-selection") or label or "",
+                    "market_type": market_type,
+                    "selection": meta.get("data-selection") or label or label_fallback or "",
                     "player_name": meta.get("data-player") or "",
                     "line": meta.get("data-line") or "",
                     "odds_decimal": odds_value,

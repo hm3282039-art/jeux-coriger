@@ -16,6 +16,7 @@ court à copier-coller dans la conversation.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -91,31 +92,52 @@ def ancestry_report(soup, limit: int = 6) -> None:
     print()
 
 
-def next_data_report(soup, html: str) -> None:
-    """Détecte l'état JSON Next.js (source de données la plus fiable si présente)."""
+def next_data_report(soup, html: str, out_dir) -> None:
+    """Cherche le JSON embarqué (état Next.js/Nuxt) : la source la plus fiable.
+
+    Sauvegarde chaque <script> contenant des cotes dans reports/ et affiche
+    ses clés top-level — même non parsable (wrapper JS), les 200 premiers
+    caractères révèlent sa forme et guident un extracteur dédié.
+    """
+    print("=== JSON EMBARQUÉ ===")
     tag = soup.find("script", id="__NEXT_DATA__")
-    print("=== JSON EMBARQUÉ (__NEXT_DATA__) ===")
-    if tag is None:
+    if tag is not None:
+        print("  __NEXT_DATA__ PRÉSENT (Next.js)")
+    saved = 0
+    for i, script in enumerate(soup.find_all("script")):
+        content = script.string or ""
+        if len(content) < 500 or '"odds"' not in content:
+            continue
+        label = script.get("id") or script.get("type") or f"script#{i}"
+        data = None
+        try:
+            data = json.loads(content)
+        except Exception:
+            start = content.find("{")
+            if start >= 0:
+                try:
+                    data, _ = json.JSONDecoder().raw_decode(content[start:])
+                except Exception:
+                    data = None
+        if data is not None:
+            path = out_dir / f"betclic_state_{saved}.json"
+            path.write_text(json.dumps(data, ensure_ascii=False)[:8_000_000], encoding="utf-8")
+            keys = sorted(data.keys())[:15] if isinstance(data, dict) else type(data).__name__
+            print(f"  [{label}] parsé ({len(content)} car.) -> {path.name}")
+            print(f"      clés top-level : {keys}")
+            saved += 1
+        else:
+            print(f"  [{label}] contient des cotes mais non parsable ({len(content)} car.)")
+            print(f"      début : {content[:200]!r}")
+    if saved == 0 and tag is None:
         import re
 
         n_odds = len(re.findall(r'"odds"\s*:', html))
-        n_price = len(re.findall(r'"price"\s*:', html))
-        print(f"  absent du HTML | occurrences de \"odds\": {n_odds} | de \"price\": {n_price}")
-        return
-    import json
-
-    try:
-        data = json.loads(tag.string or "{}")
-        props = (data.get("props") or {}).get("pageProps") or {}
-        print(f"  PRÉSENT | clés top-level : {sorted(data.keys())}")
-        print(f"  pageProps : {sorted(props.keys())[:15]}")
-        print("  -> un extracteur JSON dédié est préférable aux sélecteurs CSS.")
-    except Exception as exc:  # noqa: BLE001 - diagnostic
-        print(f"  présent mais non parsable : {exc}")
+        print(f"  aucun <script> JSON parsable | occurrences de \"odds\" dans le HTML : {n_odds}")
     print()
 
 
-def analyze(html: str, label: str) -> None:
+def analyze(html: str, label: str, out_dir=None) -> None:
     """Affiche un résumé compact des sélecteurs candidats pour ce HTML."""
     try:
         from bs4 import BeautifulSoup
@@ -153,7 +175,7 @@ def analyze(html: str, label: str) -> None:
     current = {k: len(soup.select(v)) for k, v in DEFAULT_SELECTORS.items()}
     print(f"Sélecteurs actuels (DEFAULT_SELECTORS) : {current}")
     ancestry_report(soup)
-    next_data_report(soup, html)
+    next_data_report(soup, html, out_dir)
     # Aperçu des valeurs de cotes pour vérifier qu'elles sont bien numériques
     odds_texts = []
     for probe in ("[class*='odd']", "[class*='Odds']", "[data-testid*='odd']"):
@@ -177,7 +199,7 @@ def main() -> int:
         static_html = scraper.fetch_page(args.path)
         (out_dir / "betclic_home.html").write_text(static_html, encoding="utf-8")
         print(f"[1/2] HTTP simple : {len(static_html)} caractères -> reports/betclic_home.html")
-        analyze(static_html, "HTML statique (HTTP simple)")
+        analyze(static_html, "HTML statique (HTTP simple)", out_dir)
     except Exception as exc:  # noqa: BLE001 - diagnostic
         print(f"[1/2] HTTP simple indisponible : {type(exc).__name__}: {exc}")
         static_html = ""
@@ -187,7 +209,7 @@ def main() -> int:
         dynamic_html = scraper.fetch_page_dynamic(args.path)
         (out_dir / "betclic_home_dynamic.html").write_text(dynamic_html, encoding="utf-8")
         print(f"[2/2] Playwright : {len(dynamic_html)} caractères -> reports/betclic_home_dynamic.html")
-        analyze(dynamic_html, "HTML rendu (Playwright)")
+        analyze(dynamic_html, "HTML rendu (Playwright)", out_dir)
     except Exception as exc:  # noqa: BLE001 - diagnostic
         print(f"[2/2] Playwright indisponible : {type(exc).__name__}: {exc}")
         dynamic_html = ""

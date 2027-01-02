@@ -56,7 +56,7 @@ py install_and_diagnose.py --install
 
 # 3) Toutes les commandes passent par le Python du venv (chemin Windows) :
 .\.venv\Scripts\python install_and_diagnose.py     # diagnostic seul
-.\.venv\Scripts\python -m pytest -q                # 60 tests attendus
+.\.venv\Scripts\python -m pytest -q                # 78 tests attendus
 .\.venv\Scripts\python -m src.cli ingest --dry-run # fixtures offline
 .\.venv\Scripts\python -m src.cli run-daily --dry-run
 Copy-Item .env.example .env                        # facultatif (clés API)
@@ -91,7 +91,7 @@ python3 install_and_diagnose.py
 ## Commandes
 
 ```bash
-# 1) Tests unitaires (60 tests : anti-fuite temporelle, EV/Kelly, schémas, matching, ensemble)
+# 1) Tests unitaires (78 tests : anti-fuite temporelle, EV/Kelly, schémas, matching, ensemble, parsers live)
 # Windows : remplacer ".venv/bin/python" par ".\.venv\Scripts\python"
 .venv/bin/python -m pytest -q
 
@@ -161,7 +161,7 @@ Chaque commande accepte `--config config/settings.yaml` et `--log-level DEBUG|IN
 ## Limites connues
 
 - **Ingestion NHL live** : le calendrier api-web renvoie la semaine entière par date → les matchs sont dédupliqués par `game_id`. Les lignes joueurs sont extraites de `playerByGameStats.{homeTeam,awayTeam}.{forwards,defense}` (schéma 2023+, TOI `MM:SS`) ; si l'api-web ne fournit pas de joueurs, bascule automatique sur **statsapi.web.nhl.com** (TOI, PP TOI, mises au jeu) avec disjoncteur après 3 échecs. Le résultat d'`ingest` affiche `games_with_skaters` et `parse_sources` pour vérifier que l'extraction n'est pas vide.
-- **Betclic** : le site charge ses cotes en JavaScript — la simple requête HTTP ne contient pas les marchés. Le scraper bascule automatiquement sur le rendu navigateur **Playwright** (à installer une fois : `.venv\Scripts\python -m playwright install chromium`). Si les sélecteurs ne trouvent rien (DOM renommé) : exécuter le diagnostic `.\.venv\Scripts\python tools\dump_betclic_html.py` qui sauvegarde le HTML rendu et liste les sélecteurs réels du site, puis adapter `DEFAULT_SELECTORS`. Alternative immédiate : copier `data/manual_betclic/template.csv` vers `export.csv`, y coller de **vraies** cotes (les lignes d'exemple sont à remplacer), puis `ingest --sport betclic --manual-file data/manual_betclic/export.csv`.
+- **Betclic** : le site charge ses cotes en JavaScript et utilise des balises personnalisées (`a.cardEvent[data-qa=event-card]` portant `data-match-id`, cotes dans `div.market_odds > bc-button-wrapper`, libellé collé à la valeur : `Arsenal 1,14`). Le parser **bottom-up** part des cotes et remonte vers leurs métadonnées ; la date manquante est tolérée (NaT, jamais inventée — predict borné à l'heure de scrape). Si le DOM change : `.\.venv\Scripts\python tools\dump_betclic_html.py` sauvegarde le HTML + le JSON embarqué et liste les sélecteurs réels. Alternative immédiate : copier `data/manual_betclic/template.csv` vers `export.csv`, y coller de **vraies** cotes (les lignes d'exemple sont à remplacer), puis `ingest --sport betclic --manual-file data/manual_betclic/export.csv`.
 - En dry-run, le bookmaker est simulé (prior public bruité + marge de 6 %) : le ROI simulé mesure la cohérence de la chaîne complète, pas une performance réelle attendue.
 - En mode live, les marchés football ne sont prédits que si l'événement peut être relié sans ambiguïté à un match de la base ; sinon ils restent `UNMATCHED` (règle d'or).
 - Les modèles ne constituent pas un conseil en investissement ni une prédiction garantie.
