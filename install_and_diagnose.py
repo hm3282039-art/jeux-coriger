@@ -174,7 +174,8 @@ def diagnose() -> int:
     print("\n=== SYNTHÈSE ===")
     if missing_all:
         print(f"  Packages manquants : {', '.join(missing_all)}")
-        print("  -> lancer : python3 install_and_diagnose.py --install")
+        install_hint = "py install_and_diagnose.py --install" if os.name == "nt" else "python3 install_and_diagnose.py --install"
+        print(f"  -> lancer : {install_hint}")
     else:
         print("  Tous les packages requis sont disponibles.")
     if not net["API NHL (api-web.nhle.com)"]["ok"] or not net["Pages publiques Betclic"]["ok"]:

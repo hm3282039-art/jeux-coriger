@@ -35,6 +35,37 @@ install_and_diagnose.py       Installation .venv + diagnostic environnement/rés
 
 ## Setup (Python 3.11+)
 
+### Windows (PowerShell) — cas de ta capture d'écran
+
+Sur Windows, `python3` et `.venv/bin/python` **n'existent pas** : c'est `py` et `.venv\Scripts\python`.
+PowerShell 5.1 ne supporte pas non plus `&&` : lance les commandes **une par une**.
+
+```powershell
+# 0) Prérequis (une seule fois) : Python 3.11+ depuis python.org ("Add python.exe to PATH")
+py --version          # doit afficher 3.11 ou plus ; sinon utiliser : python --version
+git --version         # si absent : https://git-scm.com/download/win
+
+# 1) Récupérer le projet (tu étais dans C:\Users\hugom, pas dans le repo !)
+cd $HOME\Documents
+git clone https://github.com/hm3282039-art/jeux-coriger.git
+cd jeux-coriger
+# (alternative sans Git : bouton vert "Code" -> "Download ZIP" -> extraire -> cd dedans)
+
+# 2) Installation complète : crée .venv, installe tout, puis diagnostique
+py install_and_diagnose.py --install
+
+# 3) Toutes les commandes passent par le Python du venv (chemin Windows) :
+.\.venv\Scripts\python install_and_diagnose.py     # diagnostic seul
+.\.venv\Scripts\python -m pytest -q                # 57 tests attendus
+.\.venv\Scripts\python -m src.cli ingest --dry-run # fixtures offline
+.\.venv\Scripts\python -m src.cli run-daily --dry-run
+Copy-Item .env.example .env                        # facultatif (clés API)
+# Scraper HTML dynamique (optionnel) :
+.\.venv\Scripts\python -m playwright install chromium
+```
+
+### Linux / macOS
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -61,6 +92,7 @@ python3 install_and_diagnose.py
 
 ```bash
 # 1) Tests unitaires (57 tests : anti-fuite temporelle, EV/Kelly, schémas, matching, ensemble)
+# Windows : remplacer ".venv/bin/python" par ".\.venv\Scripts\python"
 .venv/bin/python -m pytest -q
 
 # 2) Qualité code
