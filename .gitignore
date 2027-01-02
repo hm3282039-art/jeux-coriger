@@ -19,12 +19,11 @@ dist/
 *_credentials.json
 token.txt
 
-# --- Données brutes, caches & artefacts lourds ---
-data/
-!data/manual_betclic/
-!data/manual_betclic/.gitkeep
-cache/
-models/
+# --- Données brutes, caches & artefacts lourds (ancrés à la racine uniquement) ---
+/cache/
+/models/
+/data/*
+!/data/manual_betclic/
 .raw/
 *.parquet
 *.feather
@@ -35,11 +34,11 @@ models/
 *.db
 
 # --- Sorties générées localement ---
-reports/*.csv
-reports/predictions_*.csv
-reports/backtest_summary.md
-reports/*.html
-reports/*.png
+/reports/*.csv
+/reports/predictions_*.csv
+/reports/backtest_summary.md
+/reports/*.html
+/reports/*.png
 !reports/.gitkeep
 
 # --- Logs & outils ---

@@ -56,7 +56,7 @@ py install_and_diagnose.py --install
 
 # 3) Toutes les commandes passent par le Python du venv (chemin Windows) :
 .\.venv\Scripts\python install_and_diagnose.py     # diagnostic seul
-.\.venv\Scripts\python -m pytest -q                # 57 tests attendus
+.\.venv\Scripts\python -m pytest -q                # 60 tests attendus
 .\.venv\Scripts\python -m src.cli ingest --dry-run # fixtures offline
 .\.venv\Scripts\python -m src.cli run-daily --dry-run
 Copy-Item .env.example .env                        # facultatif (clés API)
@@ -91,7 +91,7 @@ python3 install_and_diagnose.py
 ## Commandes
 
 ```bash
-# 1) Tests unitaires (57 tests : anti-fuite temporelle, EV/Kelly, schémas, matching, ensemble)
+# 1) Tests unitaires (60 tests : anti-fuite temporelle, EV/Kelly, schémas, matching, ensemble)
 # Windows : remplacer ".venv/bin/python" par ".\.venv\Scripts\python"
 .venv/bin/python -m pytest -q
 
