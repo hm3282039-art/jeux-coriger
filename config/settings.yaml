@@ -1,0 +1,128 @@
+# Configuration centrale du pipeline NHL / Betclic quant.
+# Toutes les valeurs sont locale-first et reproductibles.
+
+version: 1
+timezone: UTC
+
+paths:
+  cache_dir: ./cache
+  data_dir: ./data
+  reports_dir: ./reports
+  models_dir: ./models
+  raw_nhl_dir: ./cache/nhl
+  raw_football_dir: ./cache/football
+  raw_betclic_dir: ./cache/betclic
+  manual_betclic_dir: ./data/manual_betclic
+
+# Priorités métier : ordre croissant = priorité décroissante (#1 NHL pointeurs)
+priorities:
+  - sport: nhl
+    rank: 1
+    focus: skaters_points
+    markets: [player_points, player_goals, player_assists, player_shots, player_toi]
+    enabled: true
+  - sport: football
+    rank: 2
+    focus: match_results_and_player_stats
+    markets: [1x2, double_chance, over_under, btts]
+    enabled: true
+  - sport: other
+    rank: 3
+    focus: coverage_only
+    markets: []
+    enabled: true
+
+http:
+  timeout_seconds: 15
+  max_retries: 3
+  backoff_seconds: 1.5
+  nhl_rate_limit_per_sec: 4
+  betclic_rate_limit_per_sec: 1
+  user_agent: "Mozilla/5.0 (compatible; QuantResearchBot/0.1; local-use)"
+
+nhl:
+  api_base_url: https://api-web.nhle.com/v1
+  # Saisons au format NHL "YYYYYYYY" (début de saison + fin)
+  seasons: ["20222023", "20232024", "20242025", "20252026"]
+  target_attributes:
+    - points
+    - goals
+    - assists
+    - shots
+    - toi
+  feature_windows: [3, 5, 10, 20]
+
+football:
+  feature_windows: [3, 5, 10]
+  use_xg_if_available: true
+
+betclic:
+  base_url: https://www.betclic.fr
+  # Schéma normalisé commun à tous les marchés publics
+  market_schema:
+    - event_id
+    - sport
+    - league
+    - start_time_utc
+    - market_type
+    - selection
+    - player_name
+    - line
+    - odds_decimal
+    - scraped_at_utc
+  matching:
+    # Règle d'or : en dessous du seuil de confiance -> UNMATCHED -> exclusion du pari
+    min_confidence: 0.90
+    fuzzy_cutoff: 0.88
+    log_unmatched: true
+
+features:
+  no_leakage:
+    # Décalage minimal appliqué à toutes les agrégations rolling
+    shift_games: 1
+    min_history_games: 3
+
+models:
+  algorithms: [xgboost, lightgbm, catboost]
+  calibration:
+    method: isotonic  # isotonic | platt
+    min_samples: 200
+  ensemble:
+    weights: {xgboost: 0.34, lightgbm: 0.33, catboost: 0.33}
+  random_state: 42
+  nhl_targets:
+    - points_1plus
+    - goals_1plus
+    - assists_1plus
+  football_targets:
+    - home_win
+    - draw
+    - away_win
+    - btts_yes
+    - over_2_5
+
+decision:
+  # EV = p_cal * odds_decimal - 1
+  min_ev: 0.03
+  min_probability: 0.10
+  min_odds: 1.20
+  max_odds: 15.0
+  # Kelly fractionné
+  kelly_fraction: 0.10
+  kelly_max_fraction_of_bankroll: 0.02
+  bankroll: 1000.0
+  overround_removal: shin  # proportional | shin | raw
+  require_full_market: true
+
+backtest:
+  # Validation stricte par blocs temporels (expanding walk-forward)
+  split: time_series
+  initial_train_ratio: 0.50
+  n_windows: 5
+  purge_games: 1
+  embargo_days: 1
+  metrics: [log_loss, brier_score, ece, roi, max_drawdown, ev_mean]
+
+reporting:
+  predictions_filename: "predictions_{date}.csv"
+  backtest_summary: "backtest_summary.md"

@@ -1,0 +1,55 @@
+# --- Python / environnement ---
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# --- Secrets & credentials (JAMAIS versionnés) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*_credentials.json
+token.txt
+
+# --- Données brutes, caches & artefacts lourds ---
+data/
+!data/manual_betclic/
+!data/manual_betclic/.gitkeep
+cache/
+models/
+.raw/
+*.parquet
+*.feather
+*.arrow
+*.pkl
+*.joblib
+*.sqlite
+*.db
+
+# --- Sorties générées localement ---
+reports/*.csv
+reports/predictions_*.csv
+reports/backtest_summary.md
+reports/*.html
+reports/*.png
+!reports/.gitkeep
+
+# --- Logs & outils ---
+*.log
+logs/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.DS_Store
+.idea/
+.vscode/
